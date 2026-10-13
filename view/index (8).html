@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API de Cobranças – Painel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/view/style.css">
+</head>
+<body>
+<div class="app">
+  <nav class="side">
+    <div class="brand"><i></i>Cobra</div>
+    <button class="nav on" data-tab="cobrancas">Cobranças</button>
+    <button class="nav" data-tab="clientes">Clientes</button>
+    <p class="side-foot">Multa de 2% e juros de 1% ao mês, calculados por dia de atraso.</p>
+  </nav>
+
+  <main>
+    <div class="banner" id="banner">Modo demonstração: a API não respondeu em <span id="apiUrl"></span>. Os dados abaixo são de exemplo e ficam só na memória.</div>
+
+    <div class="top">
+      <div><h1 id="titulo">Cobranças</h1><p class="sub" id="sub"></p></div>
+      <div class="bar">
+        <button id="btnNovoCliente">Novo cliente</button>
+        <button class="pri" id="btnNovaCobranca">Nova cobrança</button>
+      </div>
+    </div>
+
+    <section class="hero" id="hero"></section>
+
+    <section id="viewCobrancas">
+      <div class="chips" id="filtros"></div>
+      <div class="wrap"><table>
+        <thead><tr><th>Cliente</th><th>Descrição</th><th>Vencimento</th><th class="r">Original</th><th class="r">Valor atual</th><th class="r">Saldo</th><th>Status</th></tr></thead>
+        <tbody id="tbCobrancas"></tbody>
+      </table></div>
+    </section>
+
+    <section id="viewClientes" hidden>
+      <div class="wrap"><table>
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th></tr></thead>
+        <tbody id="tbClientes"></tbody>
+      </table></div>
+    </section>
+  </main>
+</div>
+
+<!-- Detalhe da cobrança -->
+<div id="scrim"></div>
+<aside id="drawer" aria-label="Detalhe da cobrança"></aside>
+
+<!-- Nova cobrança -->
+<dialog id="dlgCobranca">
+  <h2>Nova cobrança</h2>
+  <label>Cliente</label><select id="cbCliente"></select>
+  <label>Descrição</label><input id="cbDescricao" maxlength="120">
+  <label>Valor original (R$)</label><input id="cbValor" type="number" min="0" step="0.01">
+  <label>Vencimento</label><input id="cbVenc" type="date">
+  <div class="actions"><button data-close>Cancelar</button><button class="pri" id="salvarCobranca">Salvar</button></div>
+</dialog>
+
+<!-- Novo cliente -->
+<dialog id="dlgCliente">
+  <h2>Novo cliente</h2>
+  <label>Nome</label><input id="clNome">
+  <label>E-mail</label><input id="clEmail" type="email">
+  <label>Telefone (opcional)</label><input id="clTel">
+  <div class="actions"><button data-close>Cancelar</button><button class="pri" id="salvarCliente">Salvar</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+/* ============ Configuração ============ */
+const API_URL = "http://localhost:3000";   // URL da sua API (Express)
+let mock = false;                          // vira true sozinho se a API não responder
+
+const STATUS = { a_vencer: "A vencer", vencida: "Vencida", paga: "Paga", cancelada: "Cancelada" };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const brl = n => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const fmtData = iso => iso ? iso.slice(0, 10).split("-").reverse().join("/") : "-";
+const hoje = () => new Date().toISOString().slice(0, 10);
+
+/* ============ Regras de cálculo (fórmulas do README) ============ */
+function diasAtraso(venc) {
+  const d = (Date.parse(hoje()) - Date.parse(venc.slice(0, 10))) / 864e5;
+  return Math.max(0, Math.round(d));
+}
+function statusReal(c) {            // a_vencer com data passada é exibida como vencida
+  return c.status === "a_vencer" && diasAtraso(c.vencimento) > 0 ? "vencida" : c.status;
+}
+function calc(c) {
+  const st = statusReal(c);
+  const vo = Number(c.valor_original);
+  const pago = c.total_pago ?? (c.pagamentos || []).reduce((s, p) => s + Number(p.valor_pago), 0);
+  const atraso = st === "vencida" ? diasAtraso(c.vencimento) : 0;
+  const multa = atraso > 0 ? vo * 0.02 : 0;
+  const juros = atraso > 0 ? vo * 0.01 / 30 * atraso : 0;
+  const atual = c.valor_atual ?? vo + multa + juros;
+  const fechada = st === "paga" || st === "cancelada";
+  const saldo = fechada ? 0 : (c.saldo_devedor ?? Math.max(0, atual - pago));
+  return { st, atraso, multa, juros, atual, pago, saldo };
+}
+
+/* ============ Acesso à API (com fallback para demonstração) ============ */
+async function api(path, opts = {}) {
+  if (!mock) {
+    try {
+      const r = await fetch(API_URL + path, { headers: { "Content-Type": "application/json" }, ...opts });
+      const body = await r.json().catch(() => null);
+      if (!r.ok) throw Object.assign(new Error(body?.message || body?.error || "Erro " + r.status), { status: r.status });
+      return body;
+    } catch (e) {
+      if (e.status) throw e;                       // erro HTTP: mostra a mensagem da API
+      mock = true;                                 // sem conexão: entra em modo demonstração
+      $("#apiUrl").textContent = API_URL;
+      $("#banner").style.display = "block";
+    }
+  }
+  return mockApi(path, opts);
+}
+
+/* ---- Dados e regras de exemplo (só usados no modo demonstração) ---- */
+const D = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const db = {
+  clientes: [
+    { id: "c1", nome: "Ana Souza", email: "ana@email.com", telefone: "(41) 99999-0001" },
+    { id: "c2", nome: "Bruno Lima", email: "bruno@email.com", telefone: null },
+    { id: "c3", nome: "Carla Dias", email: "carla@email.com", telefone: "(41) 98888-0003" }],
+  cobrancas: [
+    { id: "b1", cliente_id: "c1", descricao: "Mensalidade de outubro", valor_original: 300, vencimento: D(10), status: "a_vencer" },
+    { id: "b2", cliente_id: "c2", descricao: "Consultoria", valor_original: 1200, vencimento: D(-12), status: "vencida" },
+    { id: "b3", cliente_id: "c3", descricao: "Plano anual", valor_original: 900, vencimento: D(-30), status: "paga" },
+    { id: "b4", cliente_id: "c1", descricao: "Taxa de setup", valor_original: 150, vencimento: D(2), status: "a_vencer" },
+    { id: "b5", cliente_id: "c2", descricao: "Serviço extra", valor_original: 500, vencimento: D(-5), status: "cancelada" }],
+  pagamentos: [{ id: "p1", cobranca_id: "b3", valor_pago: 900, data_pagamento: D(-31) }]
+};
+function mockApi(path, opts) {
+  const m = (opts.method || "GET").toUpperCase();
+  const body = opts.body ? JSON.parse(opts.body) : {};
+  const [p, qs] = path.split("?");
+  const q = new URLSearchParams(qs || "");
+  const seg = p.split("/").filter(Boolean);
+  const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
+  const comPag = c => ({ ...c, pagamentos: db.pagamentos.filter(x => x.cobranca_id === c.id) });
+
+  if (seg[0] === "clientes") {
+    if (m === "POST") {
+      if (!body.nome || !body.email) fail(400, "Nome e e-mail são obrigatórios.");
+      const c = { id: crypto.randomUUID(), nome: body.nome, email: body.email, telefone: body.telefone || null };
+      db.clientes.push(c); return c;
+    }
+    return db.clientes;
+  }
+  if (seg[0] === "cobrancas") {
+    const id = seg[1];
+    if (!id) {
+      if (m === "POST") {
+        if (!(Number(body.valor_original) > 0)) fail(400, "O valor deve ser maior que zero.");
+        if (!body.vencimento || isNaN(Date.parse(body.vencimento))) fail(400, "Vencimento inválido.");
+        if (!db.clientes.some(c => c.id === body.cliente_id)) fail(400, "Cliente inexistente.");
+        const c = { id: crypto.randomUUID(), cliente_id: body.cliente_id, descricao: body.descricao || "", valor_original: Number(body.valor_original), vencimento: body.vencimento, status: "a_vencer" };
+        db.cobrancas.push(c); return c;
+      }
+      const st = q.get("status");
+      return db.cobrancas.map(comPag).filter(c => !st || statusReal(c) === st);
+    }
+    const c = db.cobrancas.find(x => x.id === id);
+    if (!c) fail(404, "Cobrança não encontrada.");
+    if (seg[2] === "pagamentos" && m === "POST") {
+      const { st, saldo } = calc(comPag(c));
+      if (st === "paga" || st === "cancelada") fail(409, "Cobrança paga ou cancelada não aceita pagamento.");
+      const v = Number(body.valor_pago);
+      if (!(v > 0) || v > saldo + 0.005) fail(400, "O valor deve ser maior que zero e não pode exceder o saldo.");
+      db.pagamentos.push({ id: crypto.randomUUID(), cobranca_id: id, valor_pago: v, data_pagamento: hoje() });
+      if (saldo - v < 0.005) c.status = "paga";
+      return comPag(c);
+    }
+    if (seg[2] === "cancelar" && m === "PATCH") {
+      if (c.status === "paga") fail(409, "Cobrança paga não pode ser cancelada.");
+      if (c.status === "cancelada") fail(409, "Cobrança já está cancelada.");
+      c.status = "cancelada"; return comPag(c);
+    }
+    return comPag(c);
+  }
+  fail(404, "Rota não encontrada.");
+}
+
+/* ============ Estado e renderização ============ */
+let clientes = [], cobrancas = [], filtro = "";
+const nomeCliente = id => clientes.find(c => c.id === id)?.nome ?? "—";
+const badge = st => `<span class="pill ${st}"><i></i>${STATUS[st] ?? esc(st)}</span>`;
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 3200);
+}
+async function carregar() {
+  try {
+    clientes = await api("/clientes");
+    cobrancas = await api("/cobrancas");        // lista completa (os cards usam todos os status)
+    render();
+  } catch (e) { toast(e.message); }
+}
+
+function mostrarAba(t) {
+  document.querySelectorAll(".nav").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("#viewCobrancas").hidden = t !== "cobrancas"; $("#viewClientes").hidden = t !== "clientes";
+  $("#titulo").textContent = t === "cobrancas" ? "Cobranças" : "Clientes";
+}
+const iniciais = n => String(n).split(" ").filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+
+function render() {
+  const calcs = cobrancas.map(c => ({ c, ...calc(c) }));
+  const soma = (st, f) => calcs.filter(x => x.st === st).reduce((s, x) => s + f(x), 0);
+  const seg = {
+    a_vencer: soma("a_vencer", x => x.saldo), vencida: soma("vencida", x => x.saldo),
+    paga: calcs.reduce((s, x) => s + x.pago, 0), cancelada: soma("cancelada", x => Number(x.c.valor_original))
+  };
+  const aberto = seg.a_vencer + seg.vencida;
+  const inad = aberto ? (seg.vencida / aberto) * 100 : 0;
+  const rotulo = k => k === "paga" ? "Recebido" : STATUS[k];
+
+  $("#hero").innerHTML = `
+    <div class="hero-main">
+      <small>Em aberto</small><strong>${brl(aberto)}</strong>
+      <div class="seg">${Object.entries(seg).filter(([, v]) => v > 0).map(([k, v]) => `<i class="${k}" style="flex:${v}" title="${rotulo(k)}"></i>`).join("")}</div>
+      <ul class="legend">${Object.entries(seg).map(([k, v]) => `<li><button data-f="${k}"><i class="dot ${k}"></i>${rotulo(k)}<b>${brl(v)}</b></button></li>`).join("")}</ul>
+    </div>
+    <div class="hero-side">
+      <div><small>Vencido</small><strong class="neg">${brl(seg.vencida)}</strong></div>
+      <div><small>Inadimplência</small><strong>${inad.toFixed(1).replace(".", ",")}%</strong></div>
+      <div><small>Cobranças</small><strong>${calcs.length}</strong></div>
+    </div>`;
+
+  $("#filtros").innerHTML = [["", "Todas"], ...Object.entries(STATUS)].map(([k, v]) => {
+    const n = k ? calcs.filter(x => x.st === k).length : calcs.length;
+    return `<button class="chip ${filtro === k ? "on" : ""}" data-f="${k}">${v} (${n})</button>`;
+  }).join("");
+
+  const lista = calcs.filter(x => !filtro || x.st === filtro);
+  $("#sub").textContent = `${lista.length} ${lista.length === 1 ? "cobrança" : "cobranças"}${filtro ? " em " + STATUS[filtro].toLowerCase() : ""}`;
+  $("#tbCobrancas").innerHTML = lista.length ? lista.map(x => `
+    <tr class="click ${x.st}" data-id="${esc(x.c.id)}" tabindex="0">
+      <td><span class="who"><span class="av">${esc(iniciais(nomeCliente(x.c.cliente_id)))}</span>${esc(nomeCliente(x.c.cliente_id))}</span></td>
+      <td>${esc(x.c.descricao)}</td><td>${fmtData(x.c.vencimento)}</td>
+      <td class="r">${brl(x.c.valor_original)}</td><td class="r">${brl(x.atual)}</td><td class="r"><b>${brl(x.saldo)}</b></td>
+      <td>${badge(x.st)}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="empty">Nenhuma cobrança neste filtro. Escolha outro status ou crie uma nova cobrança.</td></tr>`;
+
+  $("#tbClientes").innerHTML = clientes.length ? clientes.map(c =>
+    `<tr><td><span class="who"><span class="av">${esc(iniciais(c.nome))}</span>${esc(c.nome)}</span></td><td>${esc(c.email)}</td><td>${esc(c.telefone || "—")}</td></tr>`).join("")
+    : `<tr><td colspan="3" class="empty">Nenhum cliente cadastrado. Use "Novo cliente" para começar.</td></tr>`;
+}
+
+/* ============ Detalhe, pagamento e cancelamento ============ */
+function fechar() { $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); }
+async function abrirDetalhe(id) {
+  try {
+    const c = await api("/cobrancas/" + id);
+    const x = calc(c), aberta = x.st === "a_vencer" || x.st === "vencida", vo = Number(c.valor_original);
+    const pct = x.atual ? Math.min(100, (x.pago / x.atual) * 100) : 0;
+    const pags = (c.pagamentos || []).map(p => `<div class="row"><span>Pago em ${fmtData(p.data_pagamento)}</span><span>${brl(p.valor_pago)}</span></div>`).join("");
+    $("#drawer").innerHTML = `
+      <div class="dh"><div>${badge(x.st)}<h2>${esc(c.descricao || "Cobrança")}</h2><p>${esc(nomeCliente(c.cliente_id))}</p></div>
+        <button class="x" data-x aria-label="Fechar painel">✕</button></div>
+      <div class="saldo"><small>Saldo devedor</small><strong>${brl(x.saldo)}</strong>
+        <p>Vence em ${fmtData(c.vencimento)}${x.atraso ? `, ${x.atraso} dia(s) de atraso` : ""}</p></div>
+      <div><div class="sec">Composição do valor</div>
+        <div class="stack"><i class="o" style="flex:${vo}"></i>${x.multa ? `<i class="m" style="flex:${x.multa}"></i>` : ""}${x.juros ? `<i class="j" style="flex:${x.juros}"></i>` : ""}</div>
+        <div class="row"><span><i class="dot o"></i>Valor original</span><span>${brl(vo)}</span></div>
+        <div class="row"><span><i class="dot m"></i>Multa de 2%</span><span>${brl(x.multa)}</span></div>
+        <div class="row"><span><i class="dot j"></i>Juros de 1% ao mês</span><span>${brl(x.juros)}</span></div>
+        <div class="row"><b>Valor atual</b><b>${brl(x.atual)}</b></div></div>
+      <div><div class="sec">Pago ${brl(x.pago)} de ${brl(x.atual)}</div><div class="prog"><i style="width:${pct}%"></i></div>${pags}</div>
+      ${aberta ? `<div><label for="pgValor">Valor do pagamento (R$)</label><input id="pgValor" type="number" min="0" step="0.01" value="${x.saldo.toFixed(2)}"></div>` : ""}
+      <div class="actions"><button class="bad" id="btnCancelar" ${aberta ? "" : "disabled"}>Cancelar cobrança</button><button class="pri" id="btnPagar" ${aberta ? "" : "disabled"}>Registrar pagamento</button></div>`;
+    $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
+    $("#btnPagar").onclick = () => acao(() => api(`/cobrancas/${id}/pagamentos`, { method: "POST", body: JSON.stringify({ valor_pago: Number($("#pgValor").value) }) }), "Pagamento registrado.");
+    $("#btnCancelar").onclick = () => confirm("Cancelar esta cobrança?") && acao(() => api(`/cobrancas/${id}/cancelar`, { method: "PATCH" }), "Cobrança cancelada.");
+  } catch (e) { toast(e.message); }
+}
+async function acao(fn, okMsg) {
+  try { await fn(); fechar(); toast(okMsg); await carregar(); }
+  catch (e) { toast(e.message); }
+}
+
+/* ============ Eventos ============ */
+document.addEventListener("click", e => {
+  if (e.target.matches("[data-close]")) e.target.closest("dialog").close();
+  if (e.target.closest("[data-x]") || e.target.id === "scrim") fechar();
+  const f = e.target.closest("[data-f]"); if (f) { filtro = f.dataset.f; render(); }
+  const tr = e.target.closest("tr.click"); if (tr) abrirDetalhe(tr.dataset.id);
+  const tab = e.target.closest("[data-tab]"); if (tab) mostrarAba(tab.dataset.tab);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") fechar();
+  if (e.key === "Enter" && e.target.matches("tr.click")) abrirDetalhe(e.target.dataset.id);
+});
+
+$("#btnNovoCliente").onclick = () => { ["#clNome", "#clEmail", "#clTel"].forEach(s => $(s).value = ""); $("#dlgCliente").showModal(); };
+$("#salvarCliente").onclick = async () => {
+  try {
+    await api("/clientes", { method: "POST", body: JSON.stringify({ nome: $("#clNome").value.trim(), email: $("#clEmail").value.trim(), telefone: $("#clTel").value.trim() || null }) });
+    $("#dlgCliente").close(); toast("Cliente cadastrado."); await carregar();
+  } catch (e) { toast(e.message); }
+};
+
+$("#btnNovaCobranca").onclick = () => {
+  if (!clientes.length) return toast("Cadastre um cliente primeiro.");
+  $("#cbCliente").innerHTML = clientes.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("");
+  $("#cbDescricao").value = ""; $("#cbValor").value = ""; $("#cbVenc").value = hoje();
+  $("#dlgCobranca").showModal();
+};
+$("#salvarCobranca").onclick = async () => {
+  try {
+    await api("/cobrancas", { method: "POST", body: JSON.stringify({ cliente_id: $("#cbCliente").value, descricao: $("#cbDescricao").value.trim(), valor_original: Number($("#cbValor").value), vencimento: $("#cbVenc").value }) });
+    $("#dlgCobranca").close(); toast("Cobrança criada."); await carregar();
+  } catch (e) { toast(e.message); }
+};
+
+carregar();
+</script>
+</body>
+</html>
