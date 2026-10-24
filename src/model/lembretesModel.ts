@@ -1,9 +1,11 @@
-import { supabase } from "../configuration/supabase"
+export type TipoLembrete = "D-3" | "D0" | "D+5"
 
-interface Lembrete {
+export interface Lembrete {
     id: number,
-    cobranca_id: number, //É UMA FK
-    tipo: string,
-    canal: string | null
-
+    cobranca_id: number,
+    tipo: TipoLembrete,
+    canal: string | null,
+    enviado_em: string
 }
+//TITULO PADRÃO PARA EXPORTAR A MODEL 
+export type NovoLembrete = Omit<Lembrete, "id">
