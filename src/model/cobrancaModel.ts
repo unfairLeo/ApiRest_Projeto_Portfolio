@@ -1,10 +1,17 @@
-import { supabase } from "../configuration/supabase"
+export type StatusCobranca =
+    | "a_vencer"
+    | "vencida"
+    | "paga"
+    | "cancelada"
 
-interface Cobranca{
+export interface Cobranca {
     id: number,
-    cliente_id: number, //Esse atributo é um fk 
+    cliente_id: string,
     descricao: string,
     valor_original: number,
-    vencimento: string,  //Aqui é uma data de calendario mas nesse caso usamos string,
-    status: string
-}   
+    vencimento: string,
+    status: StatusCobranca
+}
+
+//TITULO PADRÃO PARA EXPORTAR A MODEL 
+export type NovaCobranca = Omit<Cobranca, "id">

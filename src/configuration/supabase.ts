@@ -9,7 +9,7 @@ const supaBaseUrl = process.env.SUPABASE_URL;
 const supaBaseSecretKey = process.env.SUPABASE_SECRET_KEY;
 
 if(!supaBaseUrl || !supaBaseSecretKey){
-    throw error; 
+    throw new Error("Defina SUPABASE_URL e SUPABASE_SECRET_KEY no arquivo .env.");
 }
 
 // CRIAR A CONEXÃO COM UM BANCO
