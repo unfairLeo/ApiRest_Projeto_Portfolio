@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import type { NovoPagamento, Pagamento } from "../model/pagamentosModel";
 
 type PagamentosRepository = {
+    findall: () => Promise<Pagamento[]>;
     listarPorCobranca: (cobrancaId: number) => Promise<Pagamento[]>;
     criar: (novoPagamento: NovoPagamento) => Promise<Pagamento>;
 };
@@ -23,6 +24,11 @@ function obterCobrancaId(parametro: string | undefined): number | null {
 
 export function criarPagamentosController(repository: PagamentosRepository) {
     return {
+        getall: async (_req: Request, res: Response) => {
+            const pagamentos = await repository.findall();
+            return res.status(200).json(pagamentos);
+        },
+
         listar: async (req: Request, res: Response) => {
             const cobrancaId = obterCobrancaId(req.params.id);
 
