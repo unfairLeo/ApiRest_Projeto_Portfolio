@@ -5,12 +5,16 @@
 import { Router } from "express";
 import { criarPagamentosController } from "../controller/pagamentosController";
 import * as pagamentoRepository from "../repository/pagamentoRepository";
+import { registrarPagamento } from "../service/cobrancaService";
 
 // CRIAR UMA VARIAVEL PARA O ROUTER DO EXPRESS
 // O ROUTER VAI SERVIR PARA MANDARMOS A REQUISIÇÃO
 // PARA A CONTROLLER
 const router = Router();
-const pagamentoController = criarPagamentosController(pagamentoRepository);
+const pagamentoController = criarPagamentosController({
+    ...pagamentoRepository,
+    registrarPagamento
+});
 
 // DEFININDO AS ROTAS DISPONIVEIS NO CONTROLLER
 router.get("/", pagamentoController.getall);
