@@ -1,11 +1,26 @@
 // O controller trata as requisições HTTP de pagamentos: valida os dados,
 // chama o repository usando os tipos definidos no model e monta a resposta.
 import type { Request, Response } from "express";
-import type { NovoPagamento, Pagamento } from "../model/pagamentosModel";
+import type { Pagamento } from "../model/pagamentosModel";
+
+type ErroPagamento = Error & {
+    code: "COBRANCA_NAO_ENCONTRADA" | "COBRANCA_ENCERRADA" | "VALOR_INVALIDO";
+};
+
+function isErroPagamento(error: unknown): error is ErroPagamento {
+    return error instanceof Error &&
+        "code" in error &&
+        (
+            error.code === "COBRANCA_NAO_ENCONTRADA" ||
+            error.code === "COBRANCA_ENCERRADA" ||
+            error.code === "VALOR_INVALIDO"
+        );
+}
 
 type PagamentosRepository = {
+    findall: () => Promise<Pagamento[]>;
     listarPorCobranca: (cobrancaId: number) => Promise<Pagamento[]>;
-    criar: (novoPagamento: NovoPagamento) => Promise<Pagamento>;
+    registrarPagamento: (cobrancaId: number, valor: number) => Promise<Pagamento>;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -23,6 +38,11 @@ function obterCobrancaId(parametro: string | undefined): number | null {
 
 export function criarPagamentosController(repository: PagamentosRepository) {
     return {
+        getall: async (_req: Request, res: Response) => {
+            const pagamentos = await repository.findall();
+            return res.status(200).json(pagamentos);
+        },
+
         listar: async (req: Request, res: Response) => {
             const cobrancaId = obterCobrancaId(req.params.id);
 
@@ -61,14 +81,22 @@ export function criarPagamentosController(repository: PagamentosRepository) {
                 });
             }
 
-            const novoPagamento: NovoPagamento = {
-                cobranca_id: cobrancaId,
-                valor_pago,
-                data_pagamento: new Date().toISOString()
-            };
+            try {
+                const pagamento = await repository.registrarPagamento(cobrancaId, valor_pago);
+                return res.status(201).json(pagamento);
+            } catch (error) {
+                if (!isErroPagamento(error)) {
+                    throw error;
+                }
 
-            const pagamento = await repository.criar(novoPagamento);
-            return res.status(201).json(pagamento);
+                const status = error.code === "COBRANCA_NAO_ENCONTRADA"
+                    ? 404
+                    : error.code === "COBRANCA_ENCERRADA"
+                        ? 409
+                        : 400;
+
+                return res.status(status).json({ erro: error.message });
+            }
         }
     };
 }

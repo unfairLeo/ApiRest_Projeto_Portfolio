@@ -143,7 +143,10 @@ function mockApi(path, opts) {
   const body = opts.body ? JSON.parse(opts.body) : {};
   const [p, qs] = path.split("?");
   const q = new URLSearchParams(qs || "");
-  const seg = p.split("/").filter(Boolean);
+  const parsedSegments = p.split("/").filter(Boolean);
+  const seg = parsedSegments[0] === "pagamentos" && parsedSegments[1] === "cobranca"
+    ? ["cobrancas", parsedSegments[2], "pagamentos"]
+    : parsedSegments;
   const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
   const comPag = c => ({ ...c, pagamentos: db.pagamentos.filter(x => x.cobranca_id === c.id) });
 
@@ -279,7 +282,7 @@ async function abrirDetalhe(id) {
       ${aberta ? `<div><label for="pgValor">Valor do pagamento (R$)</label><input id="pgValor" type="number" min="0" step="0.01" value="${x.saldo.toFixed(2)}"></div>` : ""}
       <div class="actions"><button class="bad" id="btnCancelar" ${aberta ? "" : "disabled"}>Cancelar cobrança</button><button class="pri" id="btnPagar" ${aberta ? "" : "disabled"}>Registrar pagamento</button></div>`;
     $("#drawer").classList.add("open"); $("#scrim").classList.add("open");
-    $("#btnPagar").onclick = () => acao(() => api(`/cobrancas/${id}/pagamentos`, { method: "POST", body: JSON.stringify({ valor_pago: Number($("#pgValor").value) }) }), "Pagamento registrado.");
+    $("#btnPagar").onclick = () => acao(() => api(`/pagamentos/cobranca/${id}`, { method: "POST", body: JSON.stringify({ valor_pago: Number($("#pgValor").value) }) }), "Pagamento registrado.");
     $("#btnCancelar").onclick = () => confirm("Cancelar esta cobrança?") && acao(() => api(`/cobrancas/${id}/cancelar`, { method: "PATCH" }), "Cobrança cancelada.");
   } catch (e) { toast(e.message); }
 }
