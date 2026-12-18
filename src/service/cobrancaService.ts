@@ -246,3 +246,4 @@ export function calcularCobranca(
             : Math.max(0, centavos(valorAtual - totalPago))
     };
 }
+

@@ -11,8 +11,8 @@ Cadastra clientes e cobranças, muda o status pela data, calcula multa e juros, 
 - [x] Semana 1: clientes, cobranças, validações
 - [x] Semana 2: status automático, multa e juros
 - [x] Semana 3: pagamentos e cancelamento
-- [ ] Semana 4: régua de lembretes (job diário)
-- [ ] Interface (painel por status)
+- [X] Semana 4: régua de lembretes (job diário; aplicar migration e validar no Neon)
+- [X] Interface (painel por status) -> Adicionar filtros para a visão ficar mais dinamica
 - [ ] Integrações (e-mail, WhatsApp, Pix)
 - [ ] Complementos para melhorar a usabilidade do sistema
 
@@ -137,9 +137,9 @@ flowchart TD
 ## Como rodar
 
 ```bash
-# 1. criar .env com DATABASE_URL (Neon ou Supabase)
+# 1. criar .env com NEON_CONECTION (connection string do Neon)
 # 2. instalar dependências
-# 3. rodar migrations
+# 3. aplicar migrations em migrations/ no Neon
 # 4. iniciar a API
 # 5. abrir /docs (Swagger)
 ```
@@ -148,10 +148,10 @@ Nunca suba o `.env` para o GitHub.
 
 ## Testes
 
-Execute os testes dos controllers com:
+Execute os testes automatizados com:
 
 ```bash
 npm test
 ```
 
-Esses testes usam repositórios falsos e não precisam acessar o Supabase. Eles cobrem as validações e respostas que já existem nos controllers; as regras de negócio ainda pendentes devem ganhar testes próprios conforme forem implementadas.
+Os testes usam repositórios falsos e não precisam acessar o Neon.

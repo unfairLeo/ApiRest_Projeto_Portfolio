@@ -1,3 +1,4 @@
+import { processarLembretes } from "../src/service/lembretesService.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { criarClientesController } from "../src/controller/clientesController.ts";
@@ -813,5 +814,162 @@ describe("controller de lembretes", () => {
 
         assert.equal(resposta.statusCode, 200);
         assert.equal(resposta.body, lembretes);
+    });
+});
+
+function criarCobrancaParaLembrete({ id = 1, status = "a_vencer", vencimento }) {
+    return {
+        id,
+        cliente_id: "cliente-1",
+        descricao: "Teste",
+        valor_original: 100,
+        vencimento,
+        status
+    };
+}
+
+function criarRepositoriosFalsos(cobrancas, lembretes = []) {
+    const criados = [];
+    const atualizacoes = [];
+
+    return {
+        criados,
+        atualizacoes,
+        repositorios: {
+            cobrancas: {
+                findall: async () => cobrancas,
+                updateCobranca: async (campos, id) => {
+                    atualizacoes.push({ campos, id });
+                    return null;
+                }
+            },
+            lembretes: {
+                findall: async () => lembretes,
+                criar: async (novo) => {
+                    const lembrete = { id: criados.length + 1, ...novo };
+                    criados.push(lembrete);
+                    return lembrete;
+                }
+            }
+        }
+    };
+}
+
+describe("service de lembretes", () => {
+    it("cria um lembrete D-3", async () => {
+        let criado;
+
+        const repositorios = {
+            cobrancas: {
+                findall: async () => [{
+                    id: 1,
+                    cliente_id: "cliente-1",
+                    descricao: "Teste",
+                    valor_original: 100,
+                    vencimento: "2026-12-05",
+                    status: "a_vencer"
+                }],
+                updateCobranca: async () => null
+            },
+            lembretes: {
+                findall: async () => [],
+                criar: async (novo) => {
+                    criado = { id: 1, ...novo };
+                    return criado;
+                }
+            }
+        };
+
+        const enviados = await processarLembretes(
+            "2026-12-02",
+            repositorios
+        );
+
+        assert.equal(enviados.length, 1);
+        assert.equal(criado.tipo, "D-3");
+    });
+
+    it("cria um lembrete D0 no dia do vencimento", async () => {
+        const { repositorios, criados } = criarRepositoriosFalsos([
+            criarCobrancaParaLembrete({ vencimento: "2026-12-02" })
+        ]);
+
+        const enviados = await processarLembretes("2026-12-02", repositorios);
+
+        assert.equal(enviados.length, 1);
+        assert.equal(criados[0].tipo, "D0");
+    });
+
+    it("cria um lembrete D+5 cinco dias após o vencimento", async () => {
+        const { repositorios, criados } = criarRepositoriosFalsos([
+            criarCobrancaParaLembrete({
+                status: "vencida",
+                vencimento: "2026-11-27"
+            })
+        ]);
+
+        const enviados = await processarLembretes("2026-12-02", repositorios);
+
+        assert.equal(enviados.length, 1);
+        assert.equal(criados[0].tipo, "D+5");
+    });
+
+    it("não cria lembrete para cobrança paga", async () => {
+        const { repositorios, criados } = criarRepositoriosFalsos([
+            criarCobrancaParaLembrete({
+                status: "paga",
+                vencimento: "2026-12-05"
+            })
+        ]);
+
+        const enviados = await processarLembretes("2026-12-02", repositorios);
+
+        assert.deepEqual(enviados, []);
+        assert.deepEqual(criados, []);
+    });
+
+    it("não cria lembrete para cobrança cancelada", async () => {
+        const { repositorios, criados } = criarRepositoriosFalsos([
+            criarCobrancaParaLembrete({
+                status: "cancelada",
+                vencimento: "2026-12-05"
+            })
+        ]);
+
+        const enviados = await processarLembretes("2026-12-02", repositorios);
+
+        assert.deepEqual(enviados, []);
+        assert.deepEqual(criados, []);
+    });
+
+    it("não duplica lembrete já existente para cobrança e tipo", async () => {
+        const lembreteExistente = {
+            id: 10,
+            cobranca_id: 1,
+            tipo: "D-3",
+            canal: "sistema",
+            enviado_em: "2026-11-29T00:00:00.000Z"
+        };
+        const { repositorios, criados } = criarRepositoriosFalsos(
+            [criarCobrancaParaLembrete({ vencimento: "2026-12-05" })],
+            [lembreteExistente]
+        );
+
+        const enviados = await processarLembretes("2026-12-02", repositorios);
+
+        assert.deepEqual(enviados, []);
+        assert.deepEqual(criados, []);
+    });
+
+    it("atualiza para vencida uma cobrança em aberto após o vencimento", async () => {
+        const { repositorios, atualizacoes } = criarRepositoriosFalsos([
+            criarCobrancaParaLembrete({ vencimento: "2026-11-27" })
+        ]);
+
+        await processarLembretes("2026-12-02", repositorios);
+
+        assert.deepEqual(atualizacoes, [
+            { campos: { status: "vencida" }, id: 1 }
+        ]);
     });
 });

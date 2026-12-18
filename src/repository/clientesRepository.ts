@@ -1,87 +1,52 @@
-// Repository responsável pelo acesso aos dados de clientes no Supabase.
-import { supabase } from "../configuration/supabase";
+import { database } from "../configuration/database";
 import type { Cliente, NovoCliente } from "../model/clientesModel";
 
-// FIND ALL
 export async function findall(): Promise<Cliente[]> {
-    const { data, error } = await supabase
-        .from("clientes")
-        .select("*");
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cliente[];
+    const { rows } = await database.query<Cliente>("SELECT * FROM clientes");
+    return rows;
 }
 
-// FIND BY ID
 export async function findbyId(id: string): Promise<Cliente | null> {
-    const { data, error } = await supabase
-        .from("clientes")
-        .select("*")
-        .eq("id", id)
-        .maybeSingle();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cliente | null;
+    const { rows } = await database.query<Cliente>(
+        "SELECT * FROM clientes WHERE id = $1",
+        [id]
+    );
+    return rows[0] ?? null;
 }
 
-// CREATE
 export async function CreateCliente(novoCliente: NovoCliente): Promise<Cliente> {
-    const { data, error } = await supabase
-        .from("clientes")
-        .insert(novoCliente)
-        .select()
-        .single();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cliente;
+    const { rows } = await database.query<Cliente>(
+        `INSERT INTO clientes (nome, email, telefone)
+         VALUES ($1, $2, $3) RETURNING *`,
+        [novoCliente.nome, novoCliente.email, novoCliente.telefone]
+    );
+    return rows[0];
 }
 
-//  UPDATE
 export async function updateCliente(
     clienteAtualizado: Partial<NovoCliente>,
     id: string
 ): Promise<Cliente | null> {
-    const { data, error } = await supabase
-        .from("clientes")
-        .update(clienteAtualizado)
-        .eq("id", id)
-        .select()
-        .maybeSingle();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cliente | null;
+    const campos = Object.entries(clienteAtualizado);
+    if (campos.length === 0) return findbyId(id);
+    const sets = campos.map(([campo], index) => `${campo} = $${index + 1}`);
+    const valores = campos.map(([, valor]) => valor);
+    valores.push(id);
+    const { rows } = await database.query<Cliente>(
+        `UPDATE clientes SET ${sets.join(", ")} WHERE id = $${valores.length} RETURNING *`,
+        valores
+    );
+    return rows[0] ?? null;
 }
 
-// DELETE
 export async function remove(id: string): Promise<Cliente | null> {
-    
-    const { data, error } = await supabase
-        .from("clientes")
-        .delete()
-        .eq("id", id)
-        .select()
-        .maybeSingle();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cliente | null;
+    const { rows } = await database.query<Cliente>(
+        "DELETE FROM clientes WHERE id = $1 RETURNING *",
+        [id]
+    );
+    return rows[0] ?? null;
 }
 
-// Métodos utilizados pelo controller.
 export async function listar(): Promise<Cliente[]> {
     return findall();
 }

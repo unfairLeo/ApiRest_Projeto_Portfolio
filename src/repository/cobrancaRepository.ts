@@ -1,101 +1,55 @@
-// Repository responsável pelo acesso aos dados de cobranças no Supabase.
-import { supabase } from "../configuration/supabase";
+// RETIREI O SUPABASE POR CONTA QUE O SUPABASE POSSUI LIMITE
+import { database } from "../configuration/database";
 import type { Cobranca, NovaCobranca } from "../model/cobrancaModel";
 
-// FIND ALL
 export async function findall(): Promise<Cobranca[]> {
-        // LEMBRANDO: DATA = DADOS E ERROR = ERRO
-    // OBS: NO FROM NAS PROPRIEDADES DO SUPABASE É O NOME
-    //  DA TABELA
-    const { data, error } = await supabase
-        .from("cobrancas")
-        .select("*");
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cobranca[];
+    const { rows } = await database.query<Cobranca>(
+        "SELECT *, vencimento::text AS vencimento FROM cobrancas"
+    );
+    return rows;
 }
 
-//FIND BY ID
 export async function findbyId(id: number): Promise<Cobranca | null> {
-        // LEMBRANDO: DATA = DADOS E ERROR = ERRO
-    // OBS: NO FROM NAS PROPRIEDADES DO SUPABASE É O NOME
-    //  DA TABELA
-    const { data, error } = await supabase
-        .from("cobrancas")
-        .select("*")
-        .eq("id", id)
-        .maybeSingle();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cobranca | null;
+    const { rows } = await database.query<Cobranca>(
+        "SELECT *, vencimento::text AS vencimento FROM cobrancas WHERE id = $1",
+        [id]
+    );
+    return rows[0] ?? null;
 }
 
-// CREATE
 export async function CreateCobranca(novaCobranca: NovaCobranca): Promise<Cobranca> {
-       // LEMBRANDO: DATA = DADOS E ERROR = ERRO
-    // OBS: NO FROM NAS PROPRIEDADES DO SUPABASE É O NOME
-    //  DA TABELA 
-    const { data, error } = await supabase
-        .from("cobrancas")
-        .insert(novaCobranca)
-        .select()
-        .single();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cobranca;
+    const { rows } = await database.query<Cobranca>(
+        `INSERT INTO cobrancas (cliente_id, descricao, valor_original, vencimento, status)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *, vencimento::text AS vencimento`,
+        [novaCobranca.cliente_id, novaCobranca.descricao, novaCobranca.valor_original, novaCobranca.vencimento, novaCobranca.status]
+    );
+    return rows[0];
 }
 
-// UPDATE
 export async function updateCobranca(
-    cobrancaAtualizada: Partial<NovaCobranca>,
+    atualizada: Partial<NovaCobranca>,
     id: number
 ): Promise<Cobranca | null> {
-        // LEMBRANDO: DATA = DADOS E ERROR = ERRO
-    // OBS: NO FROM NAS PROPRIEDADES DO SUPABASE É O NOME
-    //  DA TABELA
-    const { data, error } = await supabase
-        .from("cobrancas")
-        .update(cobrancaAtualizada)
-        .eq("id", id)
-        .select()
-        .maybeSingle();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cobranca | null;
+    const campos = Object.entries(atualizada);
+    if (campos.length === 0) return findbyId(id);
+    const sets = campos.map(([campo], index) => `${campo} = $${index + 1}`);
+    const valores = campos.map(([, valor]) => valor);
+    valores.push(id);
+    const { rows } = await database.query<Cobranca>(
+        `UPDATE cobrancas SET ${sets.join(", ")} WHERE id = $${valores.length} RETURNING *, vencimento::text AS vencimento`,
+        valores
+    );
+    return rows[0] ?? null;
 }
 
-// DELETE
 export async function remove(id: number): Promise<Cobranca | null> {
-        // LEMBRANDO: DATA = DADOS E ERROR = ERRO
-    // OBS: NO FROM NAS PROPRIEDADES DO SUPABASE É O NOME
-    //  DA TABELA
-    const { data, error } = await supabase
-        .from("cobrancas")
-        .delete()
-        .eq("id", id)
-        .select()
-        .maybeSingle();
-
-    if (error) {
-        throw error;
-    }
-
-    return data as Cobranca | null;
+    const { rows } = await database.query<Cobranca>(
+        "DELETE FROM cobrancas WHERE id = $1 RETURNING *, vencimento::text AS vencimento",
+        [id]
+    );
+    return rows[0] ?? null;
 }
 
-// Métodos utilizados pelo controller.
 export async function listar(): Promise<Cobranca[]> {
     return findall();
 }
