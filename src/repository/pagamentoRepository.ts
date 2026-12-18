@@ -1,103 +1,61 @@
-// NO REPOSITORY NÓS FAREMOS UM CRUD E
-// FAREMOS BUSCA GERAL E BUSCA POR ID
-// OBS: *FIZ GRANDE PARTE NA MÃO ARQUIVO REFERENCIA PARA CONSULTAS*
-
-// importando o supabase e a model
-import { supabase } from "../configuration/supabase";
+// RETIREI O SUPABASE POR CONTA QUE O SUPABASE POSSUI LIMITE
+import { database } from "../configuration/database";
 import type { NovoPagamento, Pagamento } from "../model/pagamentosModel";
 
-// EXPORTANDO UMA FUNÇÃO ASSINCRONA E LEMBRANDO QUE
-// ASSINCRONO = SINTAXE NÃO IMPORTA E RODA TUDO AO MESMO TEMPO
-export async function findall(): Promise<Pagamento[]>{
-
-    // DATA  = DADODS    E  ERROR = ERRO 
- const {data, error} = await supabase.from("pagamentos").select("*");
-
-    // NOS REPOSITORIOS SEMPRE PARAMETRIZAMOS O NOSSO
-    // ERRO
-
-    if(error){
-        throw error;
-    }
-    // estamos definindo aqui um ALIAS da tabela
-    return data as Pagamento[];
+export async function findall(): Promise<Pagamento[]> {
+    const { rows } = await database.query<Pagamento>("SELECT * FROM pagamentos");
+    return rows;
 }
 
-// BUSCA POR ID
-export async function findbyId(id:number): Promise<Pagamento | null>{
-     const {data, error} = await supabase.from("pagamentos")
-     .select('*')
-     .eq("id", id).maybeSingle();
-
-    //  TODO PADDÃO DE REPOSITORY PARAMETRIZAMOS
-    // O ERRO DECLARADO JUNTAMENTE COM OS DADOS
-    if(error){
-        throw error;
-    }
-
-    // | NESSE CASO É IGUAL A OU
-    return data as Pagamento | null;
+export async function findbyId(id: number): Promise<Pagamento | null> {
+    const { rows } = await database.query<Pagamento>(
+        "SELECT * FROM pagamentos WHERE id = $1",
+        [id]
+    );
+    return rows[0] ?? null;
 }
 
-//CREATE PAYMENT
-export async function CreatePagamento(pay: NovoPagamento): Promise<Pagamento>{
-    // DEFINIR DADOS E ERROS
-    const {data, error} = await supabase
-    .from("pagamentos").insert(pay)
-    .select().single();
-
-    //PARAMETRIZAR O ERRO
-    if(error){
-        throw error;
-    }
-
-    return data as Pagamento;
+export async function CreatePagamento(pay: NovoPagamento): Promise<Pagamento> {
+    const { rows } = await database.query<Pagamento>(
+        `INSERT INTO pagamentos (cobranca_id, valor_pago, data_pagamento)
+         VALUES ($1, $2, $3) RETURNING *`,
+        [pay.cobranca_id, pay.valor_pago, pay.data_pagamento]
+    );
+    return rows[0];
 }
 
-// UPDATE
-export async function updatePagamento(upay: Partial<NovoPagamento>, id: number): Promise<Pagamento | null>{
-    // DATA = DADOS E ERROR = ERRO
-    const {data, error} = await supabase
-    .from("pagamentos").update(upay)
-    .eq("id",id).select().maybeSingle();
-
-    if(error){
-        throw error;
-    }
-
-    return data as Pagamento | null;
+export async function updatePagamento(
+    pagamento: Partial<NovoPagamento>,
+    id: number
+): Promise<Pagamento | null> {
+    const campos = Object.entries(pagamento);
+    if (campos.length === 0) return findbyId(id);
+    const sets = campos.map(([campo], index) => `${campo} = $${index + 1}`);
+    const valores = campos.map(([, valor]) => valor);
+    valores.push(id);
+    const { rows } = await database.query<Pagamento>(
+        `UPDATE pagamentos SET ${sets.join(", ")} WHERE id = $${valores.length} RETURNING *`,
+        valores
+    );
+    return rows[0] ?? null;
 }
 
-export async function listarPorCobranca(cobrancaId: number): Promise<Pagamento[]>{
-    const {data, error} = await supabase
-    .from("pagamentos").select("*")
-    .eq("cobranca_id", cobrancaId);
-
-    if(error){
-        throw error;
-    }
-
-    return data as Pagamento[];
+export async function listarPorCobranca(cobrancaId: number): Promise<Pagamento[]> {
+    const { rows } = await database.query<Pagamento>(
+        "SELECT * FROM pagamentos WHERE cobranca_id = $1",
+        [cobrancaId]
+    );
+    return rows;
 }
 
-// REMOVE
-// OBS: A TIPAGEM ':', SÓ FUNCIONA VIA TS
-export async function remove(id:string){
-    // DATA = DADOS E ERROR = ERRO
-
-    // AQUI NO FROM ENTRA O NOME DA TABELA DO BANCO
-    const {data, error} = await supabase.from("pagamentos")
-    .delete().eq('id', id).select();
-
-
-    // PARAMETRIZAR O ERRO
-    if(error){
-        throw error;
-    }
-    // DEFINIR UM ALIAS(APELIDO PARA TABELA)
-    return data as Payments | null;
+export async function remove(id: number): Promise<Pagamento | null> {
+    const { rows } = await database.query<Pagamento>(
+        "DELETE FROM pagamentos WHERE id = $1 RETURNING *",
+        [id]
+    );
+    return rows[0] ?? null;
 }
 
-export async function criar(novoPagamento: NovoPagamento): Promise<Pagamento>{
+export async function criar(novoPagamento: NovoPagamento): Promise<Pagamento> {
     return CreatePagamento(novoPagamento);
 }
