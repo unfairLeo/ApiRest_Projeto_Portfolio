@@ -1,0 +1,30 @@
+[
+  {
+    "pergunta": "Como cadastrar um cliente?",
+    "resposta": "Na tela Clientes, use o botão Novo cliente e informe nome e e-mail. Telefone é opcional."
+  },
+  {
+    "pergunta": "Como criar uma cobrança?",
+    "resposta": "Use Nova cobrança, selecione um cliente, informe descrição, valor maior que zero e vencimento válido. A cobrança começa como A vencer."
+  },
+  {
+    "pergunta": "Quais são os status das cobranças?",
+    "resposta": "Os status são A vencer, Vencida, Paga e Cancelada. Cobranças pagas ou canceladas são encerradas."
+  },
+  {
+    "pergunta": "Como funciona a multa e os juros?",
+    "resposta": "Quando a cobrança está vencida, o sistema calcula multa de 2% e juros proporcionais de 1% ao mês por dia de atraso."
+  },
+  {
+    "pergunta": "Como registrar um pagamento?",
+    "resposta": "Abra os detalhes da cobrança e escolha Registrar pagamento. O valor precisa ser positivo e não pode exceder o saldo devedor."
+  },
+  {
+    "pergunta": "O que acontece com pagamento parcial?",
+    "resposta": "O pagamento parcial reduz o saldo devedor, mas mantém o status da cobrança."
+  },
+  {
+    "pergunta": "Quando os lembretes são gerados?",
+    "resposta": "A régua prevê lembretes D-3, D0 e D+5, sem duplicar o mesmo tipo para a mesma cobrança. O envio atual é registrado no sistema."
+  }
+]

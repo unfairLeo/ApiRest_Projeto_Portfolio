@@ -12,11 +12,18 @@
 <body>
 <div class="app">
   <nav class="side">
-    <div class="brand"><i></i>Cobra</div>
+    <div class="brand"><img src = "/Assets/favicon-512.png" id="lado_direito_preview">Cobra</div>
     <button class="nav on" data-tab="cobrancas">Cobranças</button>
     <button class="nav" data-tab="clientes">Clientes</button>
+    <button class="nav"><a href="/view/Estatisticas/estatistica.html">Estatisticas</a></button>
+    <label class="theme-toggle" for="themeToggle">
+      <span>Modo escuro</span>
+      <input id="themeToggle" type="checkbox" role="switch" aria-label="Ativar modo escuro">
+      <span class="theme-track" aria-hidden="true"><span></span></span>
+    </label>
     <p class="side-foot">Multa de 2% e juros de 1% ao mês, calculados por dia de atraso.</p>
   </nav>
+
 
   <main>
     <div class="banner" id="banner">Modo demonstração: a API não respondeu em <span id="apiUrl"></span>. Os dados abaixo são de exemplo e ficam só na memória.</div>
@@ -72,6 +79,17 @@
 </dialog>
 
 <div id="toast"></div>
+<button id="lucrezaOpen" class="lucreza-open" type="button" aria-expanded="false">Pergunte à Lucreza</button>
+<section id="lucrezaChat" class="lucreza-chat" aria-label="Chat com Lucreza" hidden>
+  <header><strong>Lucreza</strong><button id="lucrezaClose" type="button" aria-label="Fechar chat">×</button></header>
+  <div id="lucrezaMessages" class="lucreza-messages" aria-live="polite">
+    <p class="lucreza-message">Olá! Como posso ajudar com a plataforma Cobra?</p>
+  </div>
+  <form id="lucrezaForm" class="lucreza-form">
+    <input id="lucrezaQuestion" maxlength="1000" placeholder="Escreva sua pergunta" aria-label="Sua pergunta" required>
+    <button class="pri" type="submit">Enviar</button>
+  </form>
+</section>
 
 <script>
 /* ============ Configuração ============ */
@@ -303,6 +321,62 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") fechar();
   if (e.key === "Enter" && e.target.matches("tr.click")) abrirDetalhe(e.target.dataset.id);
+});
+
+const themeToggle = $("#themeToggle");
+const temaSalvo = localStorage.getItem("tema");
+document.documentElement.dataset.theme = temaSalvo === "dark" ? "dark" : "light";
+themeToggle.checked = temaSalvo === "dark";
+themeToggle.addEventListener("change", () => {
+  const tema = themeToggle.checked ? "dark" : "light";
+  document.documentElement.dataset.theme = tema;
+  localStorage.setItem("tema", tema);
+});
+
+const lucrezaChat = $("#lucrezaChat");
+$("#lucrezaOpen").addEventListener("click", () => {
+  lucrezaChat.hidden = false;
+  $("#lucrezaOpen").setAttribute("aria-expanded", "true");
+  $("#lucrezaQuestion").focus();
+});
+$("#lucrezaClose").addEventListener("click", () => {
+  lucrezaChat.hidden = true;
+  $("#lucrezaOpen").setAttribute("aria-expanded", "false");
+});
+$("#lucrezaForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const input = $("#lucrezaQuestion");
+  const pergunta = input.value.trim();
+  if (!pergunta) return;
+  const mensagens = $("#lucrezaMessages");
+  const mensagemUsuario = document.createElement("p");
+  mensagemUsuario.className = "lucreza-message user";
+  mensagemUsuario.textContent = pergunta;
+  mensagens.append(mensagemUsuario);
+  input.value = "";
+  const botao = $("#lucrezaForm button");
+  botao.disabled = true;
+  try {
+    const response = await fetch("http://localhost:8001/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Não consegui responder agora.");
+    const mensagemAgente = document.createElement("p");
+    mensagemAgente.className = "lucreza-message";
+    mensagemAgente.textContent = data.resposta;
+    mensagens.append(mensagemAgente);
+  } catch (error) {
+    const erro = document.createElement("p");
+    erro.className = "lucreza-message error";
+    erro.textContent = error.message || "Não foi possível conectar à Lucreza.";
+    mensagens.append(erro);
+  } finally {
+    botao.disabled = false;
+    mensagens.scrollTop = mensagens.scrollHeight;
+  }
 });
 
 $("#btnNovoCliente").onclick = () => { ["#clNome", "#clEmail", "#clTel"].forEach(s => $(s).value = ""); $("#dlgCliente").showModal(); };

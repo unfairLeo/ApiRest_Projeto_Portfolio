@@ -146,6 +146,18 @@ flowchart TD
 
 Nunca suba o `.env` para o GitHub.
 
+### Assistente Lucreza (desenvolvimento local)
+
+Defina `GROQ_LLM` no `.env` com uma API key Groq; nunca use a chave no frontend.
+Instale e inicie o serviço Python em um terminal:
+
+```bash
+python -m pip install -r Agente-Auxiliar/requirements.txt
+python -m uvicorn main:app --app-dir Agente-Auxiliar --reload --port 8001
+```
+
+Inicie a API Express com `npm run dev` e abra o painel pelo frontend local. O chat chama o serviço Python em `http://localhost:8001`.
+
 ## Testes
 
 Execute os testes automatizados com:

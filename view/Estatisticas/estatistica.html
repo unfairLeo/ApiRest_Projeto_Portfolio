@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10262B">
+  <title>Estatísticas - Cobra</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="estatistica.css">
+  <link rel="shortcut icon" href="/Assets/favicon-512.png" type="image/x-icon">
+</head>
+<body>
+  <div class="app">
+    <nav class="side" aria-label="Navegação principal">
+      <a class="brand" href="/view/index%20(8).html">
+        <img src="/Assets/favicon-512.png" alt="">
+        <span>Cobra</span>
+      </a>
+      <a class="nav" href="/view/index%20(8).html">Cobranças</a>
+      <a class="nav" href="/view/index%20(8).html">Clientes</a>
+      <a class="nav on" href="/view/Estatisticas/estatistica.html" aria-current="page">Estatísticas</a>
+      <label class="theme-toggle" for="themeToggle">
+        <span>Modo escuro</span>
+        <input id="themeToggle" type="checkbox" role="switch" aria-label="Ativar modo escuro">
+        <span class="theme-track" aria-hidden="true"><span></span></span>
+      </label>
+      <p class="side-foot">Multa de 2% e juros de 1% ao mês, calculados por dia de atraso.</p>
+    </nav>
+
+    <main class="stats-main">
+      <header class="top stats-top">
+        <div>
+          <p class="eyebrow">Visão geral</p>
+          <h1>Estatísticas</h1>
+          <p class="sub">Acompanhe cobranças, recebimentos e vencimentos.</p>
+        </div>
+        <div class="bar">
+          <span id="updatedAt" class="updated-at" aria-live="polite"></span>
+          <button id="refreshStats" class="pri" type="button">Atualizar dados</button>
+        </div>
+      </header>
+
+      <p id="statsError" class="stats-error" role="alert" hidden></p>
+
+      <section class="stats-cards" aria-label="Indicadores principais">
+        <article class="stat-card">
+          <div class="stat-card-heading"><span>Total em cobranças</span><span class="stat-icon icon-invoice" aria-hidden="true">R$</span></div>
+          <strong id="totalBilled" class="stat-value">—</strong>
+          <p class="stat-note">Valor original das cobranças cadastradas</p>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-heading"><span>Total recebido</span><span class="stat-icon icon-received" aria-hidden="true">↗</span></div>
+          <strong id="totalReceived" class="stat-value">—</strong>
+          <p class="stat-note">Soma dos pagamentos registrados</p>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-heading"><span>Em aberto</span><span class="stat-icon icon-open" aria-hidden="true">◷</span></div>
+          <strong id="totalOpen" class="stat-value">—</strong>
+          <p id="openNote" class="stat-note">Cobranças aguardando pagamento</p>
+        </article>
+        <article class="stat-card">
+          <div class="stat-card-heading"><span>Em atraso</span><span class="stat-icon icon-overdue" aria-hidden="true">!</span></div>
+          <strong id="totalOverdue" class="stat-value">—</strong>
+          <p id="overdueNote" class="stat-note">Saldo de cobranças vencidas</p>
+        </article>
+      </section>
+
+      <section class="stats-grid">
+        <article class="panel payment-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Recebimentos</h2>
+              <p class="panel-subtitle">Pagamentos registrados nos últimos 6 meses</p>
+            </div>
+          </div>
+          <div id="monthlyChart" class="monthly-chart" role="img" aria-label="Gráfico mensal de recebimentos">
+            <p class="chart-empty">Carregando dados...</p>
+          </div>
+        </article>
+
+        <article class="panel status-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Status das cobranças</h2>
+              <p class="panel-subtitle">Distribuição por situação atual</p>
+            </div>
+            <strong id="chargeCount" class="count-total">—</strong>
+          </div>
+          <div id="statusBreakdown" class="status-breakdown" aria-live="polite">
+            <p class="chart-empty">Carregando dados...</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="stats-bottom">
+        <article class="panel clients-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Resumo da carteira</h2>
+              <p class="panel-subtitle">Visão rápida da sua base</p>
+            </div>
+          </div>
+          <div class="portfolio-row">
+            <span>Clientes cadastrados</span>
+            <strong id="clientCount">—</strong>
+          </div>
+          <div class="portfolio-row">
+            <span>Ticket médio por cobrança</span>
+            <strong id="averageCharge">—</strong>
+          </div>
+          <div class="portfolio-row">
+            <span>Taxa de recebimento</span>
+            <strong id="collectionRate">—</strong>
+          </div>
+        </article>
+        <aside class="stats-tip">
+          <span class="tip-mark" aria-hidden="true">i</span>
+          <div>
+            <strong>Como os valores são calculados</strong>
+            <p>O saldo em aberto considera pagamentos parciais. Cobranças pagas e canceladas não entram no saldo em aberto.</p>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+  <script src="estatistica_script.js" defer></script>
+</body>
+</html>
