@@ -315,9 +315,10 @@ describe("controller de cobranças", () => {
             criar: async () => assert.fail("não deveria criar")
         });
 
-        const resposta = await chamar(controller.cancelar, { params: { id: "abc" } });
-
-        assert.equal(resposta.statusCode, 400);
+        for (const id of ["abc", ["12", "13"]]) {
+            const resposta = await chamar(controller.cancelar, { params: { id } });
+            assert.equal(resposta.statusCode, 400);
+        }
     });
 });
 
@@ -329,12 +330,13 @@ describe("controller de pagamentos", () => {
             registrarPagamento: async () => assert.fail("não deveria criar")
         });
 
-        const resposta = await chamar(controller.criar, {
-            params: { id: "0" },
-            body: { valor_pago: 50 }
-        });
-
-        assert.equal(resposta.statusCode, 400);
+        for (const id of ["0", ["12", "13"]]) {
+            const resposta = await chamar(controller.criar, {
+                params: { id },
+                body: { valor_pago: 50 }
+            });
+            assert.equal(resposta.statusCode, 400);
+        }
     });
 
     it("rejeita valor de pagamento inválido", async () => {

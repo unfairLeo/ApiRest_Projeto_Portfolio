@@ -26,8 +26,8 @@ function isErroCobranca(error: unknown): error is ErroCobranca {
         );
 }
 
-function obterCobrancaId(parametro: string | undefined): number | null {
-    if (!parametro || !/^[1-9]\d*$/.test(parametro)) {
+function obterCobrancaId(parametro: string | string[] | undefined): number | null {
+    if (typeof parametro !== "string" || !/^[1-9]\d*$/.test(parametro)) {
         return null;
     }
 
