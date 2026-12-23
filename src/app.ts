@@ -14,7 +14,7 @@ app.use(cors({
         /^http:\/\/127\.0\.0\.1(?::\d+)?$/,
         ...(process.env.FRONTEND_ORIGIN ? [process.env.FRONTEND_ORIGIN] : [])
     ]
-}));
+})); 
 app.use(express.json());
 
 app.use(express.static("public"));
