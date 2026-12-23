@@ -217,7 +217,7 @@ function renderizarRecebimentos(pagamentos) {
       }
     }
   });
-}
+} 
 
 function moedaCompacta(value) {
   return new Intl.NumberFormat("pt-BR", {
