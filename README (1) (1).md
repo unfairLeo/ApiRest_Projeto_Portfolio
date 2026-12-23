@@ -16,6 +16,7 @@ Cadastra clientes e cobranças, muda o status pela data, calcula multa e juros, 
 - [ X] Complementos para melhorar a usabilidade do sistema
 
 > Regra de ouro: só avance de etapa com os testes passando.
+;
 
 ---
 
