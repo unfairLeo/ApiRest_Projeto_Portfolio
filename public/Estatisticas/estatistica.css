@@ -20,22 +20,12 @@
 .panel-heading h2{margin:0;font-size:18px;letter-spacing:-.015em}
 .panel-subtitle{margin:4px 0 0;color:var(--mut);font-size:12.5px}
 .count-total{display:grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border-radius:10px;background:var(--paper);font-size:14px}
-.monthly-chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:end;gap:12px;height:226px;margin-top:22px;padding:0 4px 0}
-.month-column{display:flex;min-width:0;height:100%;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px}
-.month-value{max-width:100%;overflow:hidden;color:var(--mut);font-size:10px;text-overflow:ellipsis;white-space:nowrap}
-.month-track{display:flex;align-items:flex-end;width:min(42px,75%);height:150px;border-radius:8px 8px 3px 3px;background:color-mix(in srgb,var(--blue) 8%,transparent);overflow:hidden}
-.month-bar{display:block;width:100%;min-height:3px;border-radius:8px 8px 3px 3px;background:var(--blue);transition:height .25s ease}
-.month-column.current .month-bar{background:var(--green)}
-.month-label{color:var(--mut);font-size:11px;text-align:center}
+.monthly-chart{position:relative;height:226px;margin-top:22px;padding:0 4px}
+.monthly-chart canvas{width:100%!important;height:100%!important}
 .chart-empty{grid-column:1/-1;align-self:center;margin:0;color:var(--mut);font-size:13px;text-align:center}
-.status-breakdown{display:grid;gap:18px;margin-top:26px}
-.status-item{display:grid;gap:7px}
-.status-item-heading{display:flex;justify-content:space-between;gap:12px;font-size:13px}
-.status-label{display:flex;align-items:center;gap:8px}
-.status-dot{width:9px;height:9px;border-radius:50%;background:var(--status-color)}
-.status-item-heading strong{font-variant-numeric:tabular-nums}
-.status-track{height:7px;border-radius:99px;background:var(--paper);overflow:hidden}
-.status-fill{height:100%;border-radius:inherit;background:var(--status-color);transition:width .25s ease}
+.status-breakdown{position:relative;height:220px;margin-top:26px}
+.status-breakdown canvas{width:100%!important;height:100%!important}
+.chart-empty[hidden],canvas[hidden]{display:none!important}
 .stats-bottom{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:18px}
 .portfolio-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid var(--bd);font-size:13px}
 .portfolio-row:first-of-type{margin-top:12px}
@@ -56,5 +46,4 @@
 .side a.nav:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 @media(max-width:1000px){.stats-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:820px){.stats-main{padding-top:22px}.stats-grid{grid-template-columns:1fr}.side a.nav{white-space:nowrap}.side .theme-toggle{margin:0 8px;min-width:124px}.stats-tip{min-height:100%}}
-@media(max-width:560px){.stats-cards{gap:10px}.stat-card{padding:14px}.stat-note{font-size:11px}.stats-bottom{grid-template-columns:1fr}.stats-top .bar{width:100%;justify-content:space-between;align-items:center}.panel{padding:17px}.monthly-chart{gap:5px;height:205px}.month-track{height:130px;width:min(34px,75%)}.month-value{font-size:9px}}
-@media(prefers-reduced-motion:reduce){.month-bar,.status-fill{transition:none}}
+@media(max-width:560px){.stats-cards{gap:10px}.stat-card{padding:14px}.stat-note{font-size:11px}.stats-bottom{grid-template-columns:1fr}.stats-top .bar{width:100%;justify-content:space-between;align-items:center}.panel{padding:17px}.monthly-chart{height:205px}}

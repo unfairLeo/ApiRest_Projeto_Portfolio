@@ -6,11 +6,14 @@ const moeda = (value) => Number(value || 0).toLocaleString("pt-BR", {
 });
 
 const statusInfo = [
-  { key: "a_vencer", label: "A vencer", color: "var(--blue)" },
-  { key: "vencida", label: "Vencida", color: "var(--red)" },
-  { key: "paga", label: "Paga", color: "var(--green)" },
-  { key: "cancelada", label: "Cancelada", color: "var(--gray)" }
+  { key: "a_vencer", label: "A vencer", color: "--blue" },
+  { key: "vencida", label: "Vencida", color: "--red" },
+  { key: "paga", label: "Paga", color: "--green" },
+  { key: "cancelada", label: "Cancelada", color: "--gray" }
 ];
+
+let graficoRecebimentos;
+let graficoStatus;
 
 async function buscar(path) {
   const response = await fetch(`${API_URL}${path}`);
@@ -83,26 +86,62 @@ function atualizarIndicadores(cobrancas, pagamentos, clientes) {
 }
 
 function renderizarStatus(counts, total) {
-  const container = $("#statusBreakdown");
+  const canvas = $("#statusChart");
+  const empty = $("#statusChartEmpty");
+  $("#chargeCount").textContent = String(total);
+
   if (!total) {
-    container.innerHTML = '<p class="chart-empty">Ainda não há cobranças para exibir.</p>';
+    graficoStatus?.destroy();
+    canvas.hidden = true;
+    empty.textContent = "Ainda não há cobranças para exibir.";
+    empty.hidden = false;
     return;
   }
 
-  container.innerHTML = statusInfo.map(({ key, label, color }) => {
-    const count = counts[key];
-    const percentage = (count / total) * 100;
-    return `
-      <div class="status-item">
-        <div class="status-item-heading">
-          <span class="status-label"><i class="status-dot" style="--status-color:${color}"></i>${label}</span>
-          <strong>${count} <span class="status-percentage">(${percentage.toFixed(0)}%)</span></strong>
-        </div>
-        <div class="status-track" role="progressbar" aria-label="${label}" aria-valuenow="${count}" aria-valuemin="0" aria-valuemax="${total}">
-          <div class="status-fill" style="--status-color:${color};width:${percentage}%"></div>
-        </div>
-      </div>`;
-  }).join("");
+  if (typeof Chart === "undefined") {
+    throw new Error("Chart.js não carregou. Verifique a conexão e atualize a página.");
+  }
+
+  canvas.hidden = false;
+  empty.hidden = true;
+  graficoStatus?.destroy();
+  const style = getComputedStyle(document.documentElement);
+  const colors = statusInfo.map(({ color }) => style.getPropertyValue(color).trim());
+
+  graficoStatus = new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: statusInfo.map(({ label }) => label),
+      datasets: [{
+        label: "Cobranças",
+        data: statusInfo.map(({ key }) => counts[key]),
+        backgroundColor: colors,
+        borderRadius: 6,
+        barThickness: 18
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (context) => ` ${context.raw} cobrança(s)`
+          }
+        }
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: { precision: 0, stepSize: 1 },
+          grid: { display: false }
+        },
+        y: { grid: { display: false } }
+      }
+    }
+  });
 }
 
 function renderizarRecebimentos(pagamentos) {
@@ -113,25 +152,71 @@ function renderizarRecebimentos(pagamentos) {
       ? sum + (Number(pagamento.valor_pago) || 0)
       : sum;
   }, 0));
-  const maiorValor = Math.max(...valores, 0);
-  const container = $("#monthlyChart");
+  const canvas = $("#monthlyChart");
+  const empty = $("#monthlyChartEmpty");
 
   if (!pagamentos.length) {
-    container.innerHTML = '<p class="chart-empty">Ainda não há pagamentos registrados.</p>';
+    graficoRecebimentos?.destroy();
+    canvas.hidden = true;
+    empty.textContent = "Ainda não há pagamentos registrados.";
+    empty.hidden = false;
     return;
   }
 
-  container.innerHTML = meses.map(({ label }, index) => {
-    const value = valores[index];
-    const height = maiorValor ? Math.max(value ? 5 : 0, (value / maiorValor) * 100) : 0;
-    const accessibleMonth = `${label} ${meses[index].year}`;
-    return `
-      <div class="month-column ${index === meses.length - 1 ? "current" : ""}" title="${accessibleMonth}: ${moeda(value)}">
-        <span class="month-value">${moedaCompacta(value)}</span>
-        <div class="month-track"><i class="month-bar" style="height:${height}%"></i></div>
-        <span class="month-label">${label}</span>
-      </div>`;
-  }).join("");
+  if (typeof Chart === "undefined") {
+    throw new Error("Chart.js não carregou. Verifique a conexão e atualize a página.");
+  }
+
+  canvas.hidden = false;
+  empty.hidden = true;
+  graficoRecebimentos?.destroy();
+  const style = getComputedStyle(document.documentElement);
+  const textColor = style.getPropertyValue("--mut").trim();
+  const gridColor = style.getPropertyValue("--bd").trim();
+  const blue = style.getPropertyValue("--blue").trim();
+  const green = style.getPropertyValue("--green").trim();
+
+  graficoRecebimentos = new Chart(canvas, {
+    type: "bar",
+    data: {
+      labels: meses.map(({ label }) => label),
+      datasets: [{
+        label: "Recebimentos",
+        data: valores,
+        backgroundColor: valores.map((_, index) =>
+          index === meses.length - 1 ? green : blue
+        ),
+        borderRadius: 6,
+        maxBarThickness: 42
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (context) => `Recebido: ${moeda(context.raw)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: textColor }
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: gridColor },
+          ticks: {
+            color: textColor,
+            callback: (value) => moedaCompacta(value)
+          }
+        }
+      }
+    }
+  });
 }
 
 function moedaCompacta(value) {

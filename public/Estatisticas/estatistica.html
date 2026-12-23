@@ -76,8 +76,9 @@
               <p class="panel-subtitle">Pagamentos registrados nos últimos 6 meses</p>
             </div>
           </div>
-          <div id="monthlyChart" class="monthly-chart" role="img" aria-label="Gráfico mensal de recebimentos">
-            <p class="chart-empty">Carregando dados...</p>
+          <div class="monthly-chart">
+            <canvas id="monthlyChart" role="img" aria-label="Gráfico mensal de recebimentos"></canvas>
+            <p id="monthlyChartEmpty" class="chart-empty" hidden></p>
           </div>
         </article>
 
@@ -90,7 +91,8 @@
             <strong id="chargeCount" class="count-total">—</strong>
           </div>
           <div id="statusBreakdown" class="status-breakdown" aria-live="polite">
-            <p class="chart-empty">Carregando dados...</p>
+            <canvas id="statusChart" role="img" aria-label="Gráfico de cobranças por status"></canvas>
+            <p id="statusChartEmpty" class="chart-empty" hidden></p>
           </div>
         </article>
       </section>
@@ -126,6 +128,7 @@
       </section>
     </main>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" defer></script>
   <script src="estatistica_script.js" defer></script>
 </body>
 </html>
