@@ -17,9 +17,7 @@ app.use(cors({
 }));
 app.use(express.json());
 
-if (process.env.NODE_ENV !== "production") {
-    app.use(express.static("public"));
-}
+app.use(express.static("public"));
 
 app.get("/", (_req, res) => {
     res.status(200).json({
