@@ -210,7 +210,6 @@ export function calcularCobranca(
     hoje = new Date().toISOString().slice(0, 10)
 ) {
     const encerrada = cobranca.status === "paga" || cobranca.status === "cancelada";
-    const valorOriginal = Number(cobranca.valor_original);
     const diasAtraso = encerrada
         ? 0
         : Math.max(0, diasEntre(cobranca.vencimento, hoje));
@@ -222,17 +221,17 @@ export function calcularCobranca(
 
     const multa =
         status === "vencida" && diasAtraso > 0
-            ? centavos(valorOriginal * 0.02)
+            ? centavos(cobranca.valor_original * 0.02)
             : 0;
 
     const juros =
         status === "vencida" && diasAtraso > 0
-            ? centavos(valorOriginal * 0.01 / 30 * diasAtraso)
+            ? centavos(cobranca.valor_original * 0.01 / 30 * diasAtraso)
             : 0;
 
-    const valorAtual = centavos(valorOriginal + multa + juros);
+    const valorAtual = centavos(cobranca.valor_original + multa + juros);
     const totalPago = centavos(
-        pagamentos.reduce((total, pagamento) => total + Number(pagamento.valor_pago), 0)
+        pagamentos.reduce((total, pagamento) => total + pagamento.valor_pago, 0)
     );
 
     return {
