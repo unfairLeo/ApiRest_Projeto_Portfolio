@@ -33,7 +33,7 @@ app.get("/auth/config", (_req, res) => {
         res.status(503).json({ erro: "Login Google ainda não está configurado." });
         return;
     }
-
+ 
     res.setHeader("Cache-Control", "no-store");
     res.status(200).json({ clientId });
 });
