@@ -13,8 +13,7 @@ Cadastra clientes e cobranças, muda o status pela data, calcula multa e juros, 
 - [x] Semana 3: pagamentos e cancelamento
 - [X] Semana 4: régua de lembretes (job diário; aplicar migration e validar no Neon)
 - [X] Interface (painel por status) -> Adicionar filtros para a visão ficar mais dinamica
-- [ ] Integrações (e-mail, WhatsApp, Pix)
-- [ ] Complementos para melhorar a usabilidade do sistema
+- [ X] Complementos para melhorar a usabilidade do sistema
 
 > Regra de ouro: só avance de etapa com os testes passando.
 
