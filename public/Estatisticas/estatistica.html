@@ -9,19 +9,30 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../auth.css">
   <link rel="stylesheet" href="estatistica.css">
   <link rel="shortcut icon" href="/Assets/favicon-512.png" type="image/x-icon">
 </head>
 <body>
-  <div class="app">
+  <section class="auth-gate" id="loginGate" aria-labelledby="loginTitle">
+    <div class="auth-card">
+      <h1 id="loginTitle">Entrar no Cobra</h1>
+      <p>Acesse com a conta Google autorizada.</p>
+      <div id="googleSignInButton"></div>
+      <p id="loginError" class="auth-error" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <div class="app" hidden>
     <nav class="side" aria-label="Navegação principal">
-      <a class="brand" href="/view/index%20(8).html">
+      <a class="brand" href="/">
         <img src="/Assets/favicon-512.png" alt="">
         <span>Cobra</span>
       </a>
-      <a class="nav" href="/view/index%20(8).html">Cobranças</a>
-      <a class="nav" href="/view/index%20(8).html">Clientes</a>
-      <a class="nav on" href="/view/Estatisticas/estatistica.html" aria-current="page">Estatísticas</a>
+      <a class="nav" href="/">Cobranças</a>
+      <a class="nav" href="/">Clientes</a>
+      <a class="nav on" href="/Estatisticas/estatistica.html" aria-current="page">Estatísticas</a>
+      <button class="nav" id="logoutButton" type="button">Sair</button>
       <label class="theme-toggle" for="themeToggle">
         <span>Modo escuro</span>
         <input id="themeToggle" type="checkbox" role="switch" aria-label="Ativar modo escuro">
@@ -126,6 +137,7 @@
       </section>
     </main>
   </div>
+  <script src="../auth.js"></script>
   <script src="estatistica_script.js" defer></script>
 </body>
 </html>

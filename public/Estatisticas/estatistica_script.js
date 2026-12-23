@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3000";
+const API_URL = window.location.origin;
 const $ = (selector) => document.querySelector(selector);
 const moeda = (value) => Number(value || 0).toLocaleString("pt-BR", {
   style: "currency",
@@ -13,7 +13,8 @@ const statusInfo = [
 ];
 
 async function buscar(path) {
-  const response = await fetch(`${API_URL}${path}`);
+  await window.authReady;
+  const response = await window.authFetch(`${API_URL}${path}`);
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     throw new Error(data?.erro || data?.message || `A API respondeu com erro ${response.status}.`);

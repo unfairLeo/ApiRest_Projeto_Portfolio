@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: cobra-lucreza
+    runtime: python
+    rootDir: Agente-Auxiliar
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_LLM
+        sync: false
+      - key: LUCREZA_API_TOKEN
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+
+  - type: cron
+    name: cobra-lembretes-diarios
+    runtime: node
+    schedule: "0 12 * * *"
+    buildCommand: npm ci --include=dev
+    startCommand: npm run job:lembretes
+    envVars:
+      - key: NEON_CONECTION
+        sync: false

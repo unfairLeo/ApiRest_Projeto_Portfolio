@@ -6,16 +6,27 @@
 <title>API de Cobranças – Painel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/view/style.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/auth.css">
 <link rel="shortcut icon" href="/Assets/favicon-512.png" type="image/x-icon">
 </head>
 <body>
-<div class="app">
+<section class="auth-gate" id="loginGate" aria-labelledby="loginTitle">
+  <div class="auth-card">
+    <h1 id="loginTitle">Entrar no Cobra</h1>
+    <p>Acesse com a conta Google autorizada.</p>
+    <div id="googleSignInButton"></div>
+    <p id="loginError" class="auth-error" role="alert" hidden></p>
+  </div>
+</section>
+
+<div class="app" hidden>
   <nav class="side">
     <div class="brand"><img src = "/Assets/favicon-512.png" id="lado_direito_preview">Cobra</div>
     <button class="nav on" data-tab="cobrancas">Cobranças</button>
     <button class="nav" data-tab="clientes">Clientes</button>
-    <button class="nav"><a href="/view/Estatisticas/estatistica.html">Estatisticas</a></button>
+    <button class="nav"><a href="/Estatisticas/estatistica.html">Estatisticas</a></button>
+    <button class="nav" id="logoutButton" type="button">Sair</button>
     <label class="theme-toggle" for="themeToggle">
       <span>Modo escuro</span>
       <input id="themeToggle" type="checkbox" role="switch" aria-label="Ativar modo escuro">
@@ -91,9 +102,10 @@
   </form>
 </section>
 
+<script src="/auth.js"></script>
 <script>
 /* ============ Configuração ============ */
-const API_URL = "http://localhost:3000";   // URL da sua API (Express)
+const API_URL = window.location.origin;   // URL da API no mesmo domínio
 let mock = false;                          // vira true sozinho se a API não responder
 
 const STATUS = { a_vencer: "A vencer", vencida: "Vencida", paga: "Paga", cancelada: "Cancelada" };
@@ -126,9 +138,10 @@ function calc(c) {
 
 /* ============ Acesso à API (com fallback para demonstração) ============ */
 async function api(path, opts = {}) {
+  await window.authReady;
   if (!mock) {
     try {
-      const r = await fetch(API_URL + path, { headers: { "Content-Type": "application/json" }, ...opts });
+      const r = await window.authFetch(API_URL + path, { headers: { "Content-Type": "application/json" }, ...opts });
       const body = await r.json().catch(() => null);
       if (!r.ok) throw Object.assign(new Error(body?.message || body?.error || "Erro " + r.status), { status: r.status });
       return body;
@@ -357,7 +370,7 @@ $("#lucrezaForm").addEventListener("submit", async event => {
   const botao = $("#lucrezaForm button");
   botao.disabled = true;
   try {
-    const response = await fetch("http://localhost:8001/chat", {
+    const response = await window.authFetch("/lucreza/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pergunta })

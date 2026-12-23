@@ -3,3 +3,4 @@
 !.env.example
 node_modules/
 README2.MD
+client_secret_*.json

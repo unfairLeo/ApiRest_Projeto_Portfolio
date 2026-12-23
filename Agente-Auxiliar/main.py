@@ -1,12 +1,13 @@
 import json
 import logging
 import os
+import secrets
 import threading
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from groq import Groq
 from groq import APIConnectionError, APIStatusError, AuthenticationError, RateLimitError
@@ -57,7 +58,24 @@ def health() -> dict[str, str]:
 
 
 @app.post("/chat")
-def responder(payload: Pergunta) -> dict[str, str]:
+def responder(
+    payload: Pergunta,
+    authorization: str | None = Header(default=None),
+) -> dict[str, str]:
+    expected_token = os.getenv("LUCREZA_API_TOKEN")
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503,
+            detail="Configure LUCREZA_API_TOKEN no serviço da Lucreza.",
+        )
+    if (
+        scheme.lower() != "bearer"
+        or not supplied_token
+        or not secrets.compare_digest(supplied_token, expected_token)
+    ):
+        raise HTTPException(status_code=401, detail="Autenticação necessária.")
+
     api_key = os.getenv("GROQ_LLM")
     if not api_key:
         raise HTTPException(status_code=503, detail="Configure GROQ_LLM no .env do backend.")
