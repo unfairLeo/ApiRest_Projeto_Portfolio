@@ -20,11 +20,7 @@ app.use(express.json());
 app.use(express.static("public"));
 
 app.get("/", (_req, res) => {
-    res.status(200).json({
-        mensagem: "API está no ar.",
-        health: "/health",
-        rotas: ["/clientes", "/cobrancas", "/lembretes", "/pagamentos"]
-    });
+    res.redirect(302, "/index.html");
 });
 
 app.get("/health", (_req, res) => {
