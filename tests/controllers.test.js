@@ -1,11 +1,12 @@
 import { processarLembretes } from "../src/service/lembretesService.ts";
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { describe, it } from "node:test";
+import app from "../src/app.ts";
 import { criarClientesController } from "../src/controller/clientesController.ts";
 import { criarCobrancaController } from "../src/controller/cobrancaController.ts";
 import { criarLembretesController } from "../src/controller/lembretesController.ts";
 import { criarPagamentosController } from "../src/controller/pagamentosController.ts";
-import { criarAutenticacaoGoogle } from "../src/middleware/googleAuth.ts";
 import {
     criarCobrancaService,
     calcularCobranca,
@@ -27,6 +28,30 @@ function criarResposta() {
         }
     };
 }
+
+describe("interface pública", () => {
+    it("abre o painel diretamente sem tela de autenticação", async () => {
+        const server = app.listen(0);
+        await once(server, "listening");
+
+        try {
+            const address = server.address();
+            assert.ok(address && typeof address !== "string");
+
+            const response = await fetch(`http://127.0.0.1:${address.port}/`);
+            const html = await response.text();
+
+            assert.equal(response.status, 200);
+            assert.match(html, /<title>API de Cobranças/);
+            assert.match(html, /class="app"/);
+            assert.doesNotMatch(html, /loginGate|Entrar no Cobra|auth\.js/);
+        } finally {
+            await new Promise((resolve, reject) => {
+                server.close((error) => error ? reject(error) : resolve());
+            });
+        }
+    });
+});
 
 async function chamar(handler, requisicao = {}) {
     const resposta = criarResposta();
@@ -974,57 +999,5 @@ describe("service de lembretes", () => {
         assert.deepEqual(atualizacoes, [
             { campos: { status: "vencida" }, id: 1 }
         ]);
-    });
-});
-
-describe("autenticação Google", () => {
-    it("rejeita requisições sem token antes de chamar o verificador", async () => {
-        const middleware = criarAutenticacaoGoogle(
-            async () => assert.fail("não deveria validar sem token"),
-            { clientId: "client-id", adminEmail: "admin@example.com" }
-        );
-        const resposta = criarResposta();
-
-        await middleware({ get: () => undefined }, resposta, () => {
-            assert.fail("não deveria liberar a requisição");
-        });
-
-        assert.equal(resposta.statusCode, 401);
-    });
-
-    it("libera somente o e-mail administrativo verificado", async () => {
-        let identidade = { email: "admin@example.com", email_verified: true };
-        const middleware = criarAutenticacaoGoogle(
-            async (token, audience) => {
-                assert.equal(token, "valid-token");
-                assert.equal(audience, "client-id");
-                return identidade;
-            },
-            { clientId: "client-id", adminEmail: "ADMIN@example.com" }
-        );
-        const requisicao = { get: () => "Bearer valid-token" };
-        const resposta = criarResposta();
-        let liberada = false;
-
-        await middleware(requisicao, resposta, () => {
-            liberada = true;
-        });
-
-        assert.equal(liberada, true);
-        assert.deepEqual(requisicao.authUser, { email: "admin@example.com" });
-
-        identidade = { email: "other@example.com", email_verified: true };
-        const naoAutorizada = criarResposta();
-        await middleware(requisicao, naoAutorizada, () => {
-            assert.fail("não deveria liberar outra conta");
-        });
-        assert.equal(naoAutorizada.statusCode, 403);
-
-        identidade = { email: "admin@example.com", email_verified: false };
-        const naoVerificada = criarResposta();
-        await middleware(requisicao, naoVerificada, () => {
-            assert.fail("não deveria liberar e-mail não verificado");
-        });
-        assert.equal(naoVerificada.statusCode, 403);
     });
 });

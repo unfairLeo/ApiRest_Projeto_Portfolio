@@ -4,7 +4,6 @@ import clientesRoutes from "./routes/clientesRoutes";
 import cobrancaRoutes from "./routes/cobrancaRoutes";
 import lembretesRoutes from "./routes/lembretesRoutes";
 import pagamentoRoutes from "./routes/pagamentoRoutes";
-import { criarAutenticacaoGoogle } from "./middleware/googleAuth";
 
 const app = express();
 
@@ -26,23 +25,6 @@ app.get("/", (_req, res) => {
 app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
 });
-
-app.get("/auth/config", (_req, res) => {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    if (!clientId) {
-        res.status(503).json({ erro: "Login Google ainda não está configurado." });
-        return;
-    }
- 
-    res.setHeader("Cache-Control", "no-store");
-    res.status(200).json({ clientId });
-});
-
-app.get("/auth/session", criarAutenticacaoGoogle(), (req, res) => {
-    res.status(200).json({ email: req.authUser?.email });
-});
-
-app.use(criarAutenticacaoGoogle());
 
 app.post("/lucreza/chat", async (req, res) => {
     const agentUrl = process.env.LUCREZA_API_URL?.replace(/\/+$/, "");
