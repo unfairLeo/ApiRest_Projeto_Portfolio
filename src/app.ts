@@ -25,7 +25,7 @@ app.get("/", (_req, res) => {
 app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
 });
-
+ 
 app.post("/lucreza/chat", async (req, res) => {
     const agentUrl = process.env.LUCREZA_API_URL?.replace(/\/+$/, "");
     const agentToken = process.env.LUCREZA_API_TOKEN;
