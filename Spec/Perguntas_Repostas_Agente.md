@@ -14,7 +14,7 @@
 - O painel chama o serviço Python em `http://localhost:8001/chat`. A API Cobra e o serviço Python são processos separados; ambos precisam estar ativos durante o desenvolvimento.
 - O serviço Python é o único componente que chama a API Groq. Ele lê `GROQ_LLM` do `.env` no servidor, nunca recebe nem envia a chave pelo navegador, e usa timeout de 20 segundos sem retentativas automáticas. A indisponibilidade da Groq deve falhar apenas a requisição do chat; não deve interromper nem alterar as rotas da API REST em `http://localhost:3000`.
 - Manter o chat isolado como serviço separado na porta `8001`; não adicionar a chamada Groq ao `src/server.ts`, aos repositories ou ao fluxo de cobranças/pagamentos. O frontend chama diretamente o endpoint `/chat` do serviço Python.
-- Antes de testar o chat, confirme o serviço com `GET http://localhost:8001/health`, que deve responder `{"status":"ok"}`. Se não responder, confira se as dependências de `Agente-Auxiliar/requirements.txt` estão instaladas e inicie com:
+- Para iniciar API e agente juntos durante o desenvolvimento, use `npm run dev`. Instale antes as dependências Python com `python -m pip install -r Agente-Auxiliar/requirements.txt`. O agente também pode ser iniciado isoladamente com o comando abaixo:
 
   ```powershell
   python -m uvicorn main:app --app-dir Agente-Auxiliar --reload --port 8001
@@ -41,3 +41,9 @@
 - Para perguntas sobre a Cobra, responder apenas com informações apoiadas pela FAQ. Se não houver referência suficiente, informar que não encontrou a informação e não inventar.
 - Usar temperatura baixa para reduzir respostas especulativas. Uma nova pergunta só pode ser adicionada à FAQ quando a resposta estiver apoiada nas referências; não adicionar saudações nem respostas sem apoio.
 - Retornar ao frontend apenas o texto da resposta ao usuário, mantendo os metadados de referência internos.
+
+## PONTOS RELEVANTES EXTRAS
+- O comando `npm run dev` deve iniciar automaticamente o servidor Express e o Uvicorn com `--reload`, em processos separados. Se o processo Python falhar, a API REST deve continuar ativa; não integrar as requisições da Groq ao Express.
+
+- O botão e o chat "Pergunte à Lucreza" devem aparecer em todas as telas no canto inferior esquerdo, incluindo Estatísticas, com o mesmo fluxo de envio e tratamento de erros.
+- O modo claro/escuro deve ler e salvar a preferência compartilhada em `localStorage` (`tema`) e refletir a mesma aparência ao navegar entre as telas.

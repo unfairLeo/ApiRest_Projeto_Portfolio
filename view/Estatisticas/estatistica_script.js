@@ -1,182 +1,313 @@
-const API_URL = "http://localhost:3000";
-const $ = (selector) => document.querySelector(selector);
-const moeda = (value) => Number(value || 0).toLocaleString("pt-BR", {
-  style: "currency",
-  currency: "BRL"
-});
+//*OBJETIVO PRINCIPAL*: VAMOS FAZER O CHART.JS PUXAR OS DADOS DIRETO DA API REST
 
-const statusInfo = [
-  { key: "a_vencer", label: "A vencer", color: "var(--blue)" },
-  { key: "vencida", label: "Vencida", color: "var(--red)" },
-  { key: "paga", label: "Paga", color: "var(--green)" },
-  { key: "cancelada", label: "Cancelada", color: "var(--gray)" }
-];
+const API_URL = "http://localhost:3000"
+let graficoRecebimentos;
+let graficoStatusCobrancas;
 
-async function buscar(path) {
-  const response = await fetch(`${API_URL}${path}`);
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.erro || data?.message || `A API respondeu com erro ${response.status}.`);
+// FUNÇÃO VOLTADA AO SERVIDOR API 
+// OBS O CAMINHO É A CORRESPONDENCIA DA VARIAVEL API_URL
+async function buscarLista(caminho){
+    // FETCH = BUSCA POR ALGO
+    const resposta = await fetch(`${API_URL}${caminho}`);
+
+    if(!resposta.ok){
+        throw new Error(`Erro ${resposta.status} ao buscar ${caminho}`);
+    }
+
+    // DADOS = Resposta da requisição em json
+    const dados = await resposta.json();
+    
+    if(!Array.isArray(dados)){
+        throw new Error(`A resposta de ${caminho} não é uma lista`);
+    }
+
+    return dados;
+
+}
+
+// AGRUPAR OS PAGAMENTOS POR MÊS E EXIBIR NO CHART.JS
+function renderizarGraficoRecebimentos(pagamentos, formatarMoeda){
+    const canvas = document.querySelector("#recebimentosChart");
+
+    if(!canvas){
+        throw new Error("Não foi encontrado o canvas #recebimentosChart no HTML.");
+    }
+
+    if(typeof Chart === "undefined"){
+        throw new Error("Chart.js não foi carregado. Verifique a conexão com o CDN.");
+    }
+
+    const agora = new Date();
+    const meses = Array.from({ length: 6 }, (_, indice) => {
+        const data = new Date(agora.getFullYear(), agora.getMonth() - 5 + indice, 1);
+        const chave = `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}`;
+        const rotulo = new Intl.DateTimeFormat("pt-BR", { month: "short" })
+            .format(data)
+            .replace(".", "");
+
+        return { chave, rotulo };
+    });
+
+    const totalPorMes = new Map(meses.map(mes => [mes.chave, 0]));
+
+    pagamentos.forEach(pagamento => {
+        const mesPagamento = String(pagamento.data_pagamento || "").slice(0, 7);
+        const valorPago = Number(pagamento.valor_pago);
+
+        if(totalPorMes.has(mesPagamento) && Number.isFinite(valorPago)){
+            totalPorMes.set(mesPagamento, totalPorMes.get(mesPagamento) + valorPago);
+        }
+    });
+
+    const estilo = getComputedStyle(document.documentElement);
+    const corTexto = estilo.getPropertyValue("--mut").trim();
+    const corGrade = estilo.getPropertyValue("--bd").trim();
+    const corBarra = estilo.getPropertyValue("--blue").trim();
+
+    if(graficoRecebimentos){
+        graficoRecebimentos.destroy();
+    }
+
+    graficoRecebimentos = new Chart(canvas, {
+        type: "bar",
+        data: {
+            labels: meses.map(mes => mes.rotulo),
+            datasets: [{
+                label: "Recebimentos",
+                data: meses.map(mes => totalPorMes.get(mes.chave)),
+                backgroundColor: corBarra,
+                borderRadius: 6,
+                maxBarThickness: 42
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: contexto => `Recebido: ${formatarMoeda(contexto.raw)}`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: corTexto }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: corGrade },
+                    ticks: {
+                        color: corTexto,
+                        callback: valor => formatarMoeda(valor)
+                    }
+                }
+            }
+        }
+    });
+}
+
+// MOSTRAR A QUANTIDADE DE COBRANCAS DE CADA STATUS EM BARRAS HORIZONTAIS
+function renderizarGraficoStatus(cobrancas){
+    const canvas = document.querySelector("#statusCobrancasChart");
+
+    if(!canvas){
+        throw new Error("Não foi encontrado o canvas #statusCobrancasChart no HTML.");
+    }
+
+    if(typeof Chart === "undefined"){
+        throw new Error("Chart.js não foi carregado. Verifique a conexão com o CDN.");
+    }
+
+    const status = [
+        { chave: "a_vencer", rotulo: "A vencer", variavel: "--blue" },
+        { chave: "vencida", rotulo: "Vencida", variavel: "--red" },
+        { chave: "paga", rotulo: "Paga", variavel: "--green" },
+        { chave: "cancelada", rotulo: "Cancelada", variavel: "--gray" }
+    ];
+    const contagens = status.map(item =>
+        cobrancas.filter(cobranca => cobranca.status === item.chave).length
+    );
+    const estilo = getComputedStyle(document.documentElement);
+    const corTexto = estilo.getPropertyValue("--mut").trim();
+    const cores = status.map(item =>
+        estilo.getPropertyValue(item.variavel).trim()
+    );
+    const total = document.querySelector("#totalStatusCobrancas");
+
+    if(total){
+        total.textContent = String(cobrancas.length);
+    }
+
+    if(graficoStatusCobrancas){
+        graficoStatusCobrancas.destroy();
+    }
+
+    graficoStatusCobrancas = new Chart(canvas, {
+        type: "bar",
+        data: {
+            labels: status.map(item => item.rotulo),
+            datasets: [{
+                label: "Cobranças",
+                data: contagens,
+                backgroundColor: cores,
+                borderRadius: 6,
+                barThickness: 18
+            }]
+        },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: contexto => ` ${contexto.raw} cobrança(s)`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    ticks: {
+                        color: corTexto,
+                        precision: 0,
+                        stepSize: 1
+                    },
+                    grid: { display: false }
+                },
+                y: {
+                    ticks: { color: corTexto },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+}
+
+// BUSCA DAS ROTAS DAS APIS
+// APÓS LINKAR COM O SERVIDOR API COMO A FUNÇÃO 'buscalista', VAMOS PARAMETRIZAR O QUE QUEREMOS BUSCAR DENTRO DA API
+async function buscaRequisicoes(){
+    try{
+        const [cobrancas, pagamentos, clientes] = await Promise.all([
+            // VAMOS UTILIZAR FUNÇÃO RESPONSAVEL POR TER ACESSO A API REST
+            buscarLista("/cobrancas"),
+            buscarLista("/pagamentos"),
+            buscarLista("/clientes")
+        ]);
+        
+        
+        // CALCULOS FEITOS COM BASE NOS CARDS PRINCIPAIS DA TELA
+        // cobrancas = vem da rota '/cobrancas'
+        const totalCobrancas = cobrancas.reduce(
+            (soma, cobranca) => soma + Number(cobranca.valor_original || 0),
+            0
+        );
+
+        // pagamentos = vem da rota '/pagamentos'
+        const totalRecebido = pagamentos.reduce(
+            (soma, pagamento) => soma + Number(pagamento.valor_pago || 0),
+            0
+        );
+
+        // filtra por status de cobrança e vem da rota cobrancas
+        const emAberto = cobrancas.filter(cobranca =>
+        cobranca.status === "a_vencer").reduce(
+            (soma, cobranca) =>soma + Number(cobranca.saldo_devedor || 0), 0
+        );
+        
+        // filtra por status também
+        const emAtraso = cobrancas.filter(
+            (cobranca => cobranca.status === "vencida")
+        ).reduce((soma, cobranca) => soma + Number(cobranca.saldo_devedor || 0), 0);
+        
+        
+        // ESPECIFICAR QUAL O FORMATO DA MOEDA
+        const brl = valor =>
+        Number(valor).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL"
+        });
+        
+        // BUSCAR OS ELEMENTOS NO HTML
+        document.querySelector('#totalCobrancas').textContent = brl(totalCobrancas);
+        document.querySelector('#totalRecebido').textContent = brl(totalRecebido);
+        document.querySelector('#totalAberto').textContent = brl(emAberto);
+        document.querySelector('#totalVencido').textContent = brl(emAtraso);
+        document.querySelector('#totalClientes').textContent = clientes.length;
+
+        // CHAMADA DA FUNÇÃO DO CHART.JS
+        renderizarGraficoRecebimentos(pagamentos, brl);
+        renderizarGraficoStatus(cobrancas);
+
+    }catch (erro) {
+    console.error("Falha ao carregar estatísticas:", erro);
   }
-  if (!Array.isArray(data)) {
-    throw new Error(`A resposta de ${path} veio em um formato inesperado.`);
-  }
-  return data;
 }
 
-function dataLocal(iso) {
-  const [year, month, day] = String(iso || "").slice(0, 10).split("-").map(Number);
-  return year && month && day ? new Date(year, month - 1, day) : null;
-}
-
-function ultimosMeses() {
-  const now = new Date();
-  return Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
-    return {
-      year: date.getFullYear(),
-      month: date.getMonth(),
-      label: new Intl.DateTimeFormat("pt-BR", { month: "short" })
-        .format(date)
-        .replace(".", "")
-    };
-  });
-}
-
-function atualizarIndicadores(cobrancas, pagamentos, clientes) {
-  const porStatus = Object.fromEntries(statusInfo.map(({ key }) => [key, 0]));
-  let totalOriginal = 0;
-  let emAberto = 0;
-  let vencido = 0;
-
-  for (const cobranca of cobrancas) {
-    const status = cobranca.status;
-    if (Object.hasOwn(porStatus, status)) porStatus[status] += 1;
-    totalOriginal += Number(cobranca.valor_original) || 0;
-    const saldo = Number(cobranca.saldo_devedor) || 0;
-    if (status === "a_vencer" || status === "vencida") emAberto += saldo;
-    if (status === "vencida") vencido += saldo;
-  }
-
-  const totalRecebido = pagamentos.reduce(
-    (total, pagamento) => total + (Number(pagamento.valor_pago) || 0),
-    0
-  );
-  const totalCobrancas = cobrancas.length;
-  const taxaRecebimento = totalOriginal > 0
-    ? Math.min(100, (totalRecebido / totalOriginal) * 100)
-    : 0;
-
-  $("#totalBilled").textContent = moeda(totalOriginal);
-  $("#totalReceived").textContent = moeda(totalRecebido);
-  $("#totalOpen").textContent = moeda(emAberto);
-  $("#totalOverdue").textContent = moeda(vencido);
-  $("#openNote").textContent = `${porStatus.a_vencer + porStatus.vencida} cobranças aguardando pagamento`;
-  $("#overdueNote").textContent = `${porStatus.vencida} cobranças vencidas`;
-  $("#chargeCount").textContent = totalCobrancas;
-  $("#clientCount").textContent = clientes.length;
-  $("#averageCharge").textContent = moeda(totalCobrancas ? totalOriginal / totalCobrancas : 0);
-  $("#collectionRate").textContent = `${taxaRecebimento.toFixed(1).replace(".", ",")}%`;
-
-  renderizarStatus(porStatus, totalCobrancas);
-  renderizarRecebimentos(pagamentos);
-}
-
-function renderizarStatus(counts, total) {
-  const container = $("#statusBreakdown");
-  if (!total) {
-    container.innerHTML = '<p class="chart-empty">Ainda não há cobranças para exibir.</p>';
-    return;
-  }
-
-  container.innerHTML = statusInfo.map(({ key, label, color }) => {
-    const count = counts[key];
-    const percentage = (count / total) * 100;
-    return `
-      <div class="status-item">
-        <div class="status-item-heading">
-          <span class="status-label"><i class="status-dot" style="--status-color:${color}"></i>${label}</span>
-          <strong>${count} <span class="status-percentage">(${percentage.toFixed(0)}%)</span></strong>
-        </div>
-        <div class="status-track" role="progressbar" aria-label="${label}" aria-valuenow="${count}" aria-valuemin="0" aria-valuemax="${total}">
-          <div class="status-fill" style="--status-color:${color};width:${percentage}%"></div>
-        </div>
-      </div>`;
-  }).join("");
-}
-
-function renderizarRecebimentos(pagamentos) {
-  const meses = ultimosMeses();
-  const valores = meses.map(({ year, month }) => pagamentos.reduce((sum, pagamento) => {
-    const date = dataLocal(pagamento.data_pagamento);
-    return date && date.getFullYear() === year && date.getMonth() === month
-      ? sum + (Number(pagamento.valor_pago) || 0)
-      : sum;
-  }, 0));
-  const maiorValor = Math.max(...valores, 0);
-  const container = $("#monthlyChart");
-
-  if (!pagamentos.length) {
-    container.innerHTML = '<p class="chart-empty">Ainda não há pagamentos registrados.</p>';
-    return;
-  }
-
-  container.innerHTML = meses.map(({ label }, index) => {
-    const value = valores[index];
-    const height = maiorValor ? Math.max(value ? 5 : 0, (value / maiorValor) * 100) : 0;
-    const accessibleMonth = `${label} ${meses[index].year}`;
-    return `
-      <div class="month-column ${index === meses.length - 1 ? "current" : ""}" title="${accessibleMonth}: ${moeda(value)}">
-        <span class="month-value">${moedaCompacta(value)}</span>
-        <div class="month-track"><i class="month-bar" style="height:${height}%"></i></div>
-        <span class="month-label">${label}</span>
-      </div>`;
-  }).join("");
-}
-
-function moedaCompacta(value) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    notation: "compact",
-    maximumFractionDigits: 1
-  }).format(value);
-}
-
-async function carregarEstatisticas() {
-  const button = $("#refreshStats");
-  const error = $("#statsError");
-  button.disabled = true;
-  error.hidden = true;
-
-  try {
-    const [cobrancas, pagamentos, clientes] = await Promise.all([
-      buscar("/cobrancas"),
-      buscar("/pagamentos"),
-      buscar("/clientes")
-    ]);
-    atualizarIndicadores(cobrancas, pagamentos, clientes);
-    $("#updatedAt").textContent = `Atualizado às ${new Intl.DateTimeFormat("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit"
-    }).format(new Date())}`;
-  } catch (cause) {
-    error.textContent = `${cause.message} Verifique se a API está ativa e tente atualizar novamente.`;
-    error.hidden = false;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-const themeToggle = $("#themeToggle");
-const savedTheme = localStorage.getItem("tema");
-document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light";
-themeToggle.checked = savedTheme === "dark";
+// SINCRONIZAÇÃO DE DARK E LIGHT THEME
+const themeToggle = document.querySelector("#themeToggle");
+const temaSalvo = localStorage.getItem("tema");
+document.documentElement.dataset.theme = temaSalvo === "dark" ? "dark" : "light";
+themeToggle.checked = temaSalvo === "dark";
 themeToggle.addEventListener("change", () => {
-  const theme = themeToggle.checked ? "dark" : "light";
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem("tema", theme);
+    const tema = themeToggle.checked ? "dark" : "light";
+    document.documentElement.dataset.theme = tema;
+    localStorage.setItem("tema", tema);
 });
 
-$("#refreshStats").addEventListener("click", carregarEstatisticas);
-carregarEstatisticas();
+const lucrezaChat = document.querySelector("#lucrezaChat");
+document.querySelector("#lucrezaOpen").addEventListener("click", () => {
+    lucrezaChat.hidden = false;
+    document.querySelector("#lucrezaOpen").setAttribute("aria-expanded", "true");
+    document.querySelector("#lucrezaQuestion").focus();
+});
+
+document.querySelector("#lucrezaClose").addEventListener("click", () => {
+    lucrezaChat.hidden = true;
+    document.querySelector("#lucrezaOpen").setAttribute("aria-expanded", "false");
+});
+
+document.querySelector("#lucrezaForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const input = document.querySelector("#lucrezaQuestion");
+    const pergunta = input.value.trim();
+    if(!pergunta) return;
+
+    const mensagens = document.querySelector("#lucrezaMessages");
+    const mensagemUsuario = document.createElement("p");
+    mensagemUsuario.className = "lucreza-message user";
+    mensagemUsuario.textContent = pergunta;
+    mensagens.append(mensagemUsuario);
+    input.value = "";
+
+    const botao = document.querySelector("#lucrezaForm button");
+    botao.disabled = true;
+    try {
+        const response = await fetch("http://localhost:8001/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pergunta })
+        });
+        const data = await response.json();
+        if(!response.ok) throw new Error(data.detail || "Não consegui responder agora.");
+
+        const mensagemAgente = document.createElement("p");
+        mensagemAgente.className = "lucreza-message";
+        mensagemAgente.textContent = data.resposta;
+        mensagens.append(mensagemAgente);
+    } catch (error) {
+        const mensagemErro = document.createElement("p");
+        mensagemErro.className = "lucreza-message error";
+        mensagemErro.textContent = error.message || "Não foi possível conectar à Lucreza.";
+        mensagens.append(mensagemErro);
+    } finally {
+        botao.disabled = false;
+        mensagens.scrollTop = mensagens.scrollHeight;
+    }
+});
+
+buscaRequisicoes();

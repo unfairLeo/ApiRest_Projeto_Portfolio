@@ -149,14 +149,19 @@ Nunca suba o `.env` para o GitHub.
 ### Assistente Lucreza (desenvolvimento local)
 
 Defina `GROQ_LLM` no `.env` com uma API key Groq; nunca use a chave no frontend.
-Instale e inicie o serviço Python em um terminal:
+Instale as dependências Python uma vez:
 
 ```bash
 python -m pip install -r Agente-Auxiliar/requirements.txt
-python -m uvicorn main:app --app-dir Agente-Auxiliar --reload --port 8001
 ```
 
-Inicie a API Express com `npm run dev` e abra o painel pelo frontend local. O chat chama o serviço Python em `http://localhost:8001`.
+Inicie a API Express e o serviço Python da Lucreza juntos:
+
+```bash
+npm run dev
+```
+
+Esse comando executa os serviços em processos separados: a API Express em `http://localhost:3000` e a Lucreza em `http://localhost:8001`. Uma falha no serviço Python não encerra a API Express. Para iniciar cada processo individualmente, use `npm run dev:api` ou `npm run dev:lucreza`. O endpoint `http://localhost:8001/health` confirma a disponibilidade do serviço de IA.
 
 ## Testes
 

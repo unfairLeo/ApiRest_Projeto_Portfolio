@@ -492,6 +492,26 @@ describe("cálculo de cobranças", () => {
         assert.equal(calculo.total_pago, 40);
         assert.equal(calculo.saldo_devedor, 63);
     });
+
+    it("converte valores numéricos retornados pelo banco como texto", () => {
+        const calculo = calcularCobranca({
+            id: 12,
+            cliente_id: "cliente-1",
+            descricao: "Mensalidade",
+            valor_original: "20000.00",
+            vencimento: "2026-12-31",
+            status: "a_vencer"
+        }, [{
+            id: 1,
+            cobranca_id: 12,
+            valor_pago: "500.00",
+            data_pagamento: "2026-12-10T00:00:00.000Z"
+        }], "2026-12-20");
+
+        assert.equal(calculo.valor_atual, 20000);
+        assert.equal(calculo.total_pago, 500);
+        assert.equal(calculo.saldo_devedor, 19500);
+    });
 });
 
 describe("service de cancelamento", () => {
