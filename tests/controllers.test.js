@@ -40,19 +40,30 @@ describe("interface pública", () => {
 
             const response = await fetch(`http://127.0.0.1:${address.port}/`);
             const html = await response.text();
+            const stylesheet = await fetch(`http://127.0.0.1:${address.port}/view/style.css`);
+            const favicon = await fetch(`http://127.0.0.1:${address.port}/Assets/favicon-512.png`);
             const statsResponse = await fetch(
-                `http://127.0.0.1:${address.port}/Estatisticas/estatistica.html`
+                `http://127.0.0.1:${address.port}/view/Estatisticas/estatistica.html`
             );
             const statsHtml = await statsResponse.text();
+            const statsScriptResponse = await fetch(
+                `http://127.0.0.1:${address.port}/view/Estatisticas/estatistica_script.js`
+            );
+            const statsScript = await statsScriptResponse.text();
 
             assert.equal(response.status, 200);
+            assert.match(response.url, /\/view\/index\.html$/);
             assert.match(html, /<title>API de Cobranças/);
             assert.match(html, /class="app"/);
             assert.doesNotMatch(html, /loginGate|Entrar no Cobra|auth\.js/);
+            assert.equal(stylesheet.status, 200);
+            assert.equal(favicon.status, 200);
             assert.equal(statsResponse.status, 200);
-            assert.match(statsHtml, /chart\.js@4\.6\.3\/dist\/chart\.umd\.min\.js/);
-            assert.match(statsHtml, /canvas id="monthlyChart"/);
-            assert.match(statsHtml, /canvas id="statusChart"/);
+            assert.match(statsHtml, /id="monthlyChart"/);
+            assert.match(statsHtml, /id="statusBreakdown"/);
+            assert.equal(statsScriptResponse.status, 200);
+            assert.match(statsScript, /localhost:3000/);
+            assert.match(statsScript, /window\.location\.origin/);
         } finally {
             await new Promise((resolve, reject) => {
                 server.close((error) => error ? reject(error) : resolve());

@@ -16,10 +16,11 @@ app.use(cors({
 })); 
 app.use(express.json());
 
-app.use(express.static("public"));
+app.use("/view", express.static("view"));
+app.use("/Assets", express.static("view/Assets"));
 
 app.get("/", (_req, res) => {
-    res.redirect(302, "/index.html");
+    res.redirect(302, "/view/index.html");
 });
 
 app.get("/health", (_req, res) => {

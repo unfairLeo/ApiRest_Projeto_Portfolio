@@ -2,9 +2,10 @@
 
 ## Vercel: interface e API Express
 
-Importe o repositório do GitHub na Vercel. A interface é servida de `public/`,
-e a Vercel detecta a aplicação Express exportada por `src/app.ts`.
-`src/localServer.ts` é usado somente no desenvolvimento local.
+Importe o repositório do GitHub na Vercel. A interface fica em `view/` e é
+servida pelo Express nos caminhos `/view` e `/Assets`. A Vercel inclui os
+arquivos de `view/` na função configurada em `vercel.json`. A raiz redireciona
+para `/view/index.html`. `src/localServer.ts` é usado no desenvolvimento local.
 
 O painel e todas as rotas da API são públicos: qualquer pessoa com o endereço
 pode consultar e alterar os dados. Não use esta implantação com dados reais ou
@@ -28,8 +29,9 @@ Node diário, nas configurações de ambiente do Render. O job está agendado pa
 12:00 UTC (09:00 no horário de Brasília).
 
 Depois que o serviço web do Render estiver disponível, configure sua URL base
-como `LUCREZA_API_URL` na Vercel e faça um novo deploy. O navegador envia
-perguntas pelo endpoint Express; ele não acessa o Render diretamente.
+como `LUCREZA_API_URL` na Vercel e faça um novo deploy. Em produção, o navegador
+envia perguntas pelo endpoint Express; em desenvolvimento local, o painel usa
+`http://localhost:8001/chat`.
 
 ## Verificação inicial
 

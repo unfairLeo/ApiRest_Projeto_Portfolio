@@ -6,7 +6,7 @@
 <title>API de Cobranças – Painel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/view/style.css">
 <link rel="shortcut icon" href="/Assets/favicon-512.png" type="image/x-icon">
 </head>
 <body>
@@ -15,7 +15,7 @@
     <div class="brand"><img src = "/Assets/favicon-512.png" id="lado_direito_preview">Cobra</div>
     <button class="nav on" data-tab="cobrancas">Cobranças</button>
     <button class="nav" data-tab="clientes">Clientes</button>
-    <button class="nav"><a href="/Estatisticas/estatistica.html">Estatisticas</a></button>
+    <button class="nav"><a href="/view/Estatisticas/estatistica.html">Estatisticas</a></button>
     <label class="theme-toggle" for="themeToggle">
       <span>Modo escuro</span>
       <input id="themeToggle" type="checkbox" role="switch" aria-label="Ativar modo escuro">
@@ -93,7 +93,9 @@
 
 <script>
 /* ============ Configuração ============ */
-const API_URL = window.location.origin;   // URL da API no mesmo domínio
+const localEnvironment = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const API_URL = localEnvironment ? "http://localhost:3000" : window.location.origin;   // URL da sua API (Express)
+const LUCREZA_URL = localEnvironment ? "http://localhost:8001/chat" : "/lucreza/chat";
 let mock = false;                          // vira true sozinho se a API não responder
 
 const STATUS = { a_vencer: "A vencer", vencida: "Vencida", paga: "Paga", cancelada: "Cancelada" };
@@ -357,7 +359,7 @@ $("#lucrezaForm").addEventListener("submit", async event => {
   const botao = $("#lucrezaForm button");
   botao.disabled = true;
   try {
-    const response = await fetch("/lucreza/chat", {
+    const response = await fetch(LUCREZA_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pergunta })

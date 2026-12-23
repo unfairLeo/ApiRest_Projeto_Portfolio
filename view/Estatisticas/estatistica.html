@@ -15,13 +15,13 @@
 <body>
   <div class="app">
     <nav class="side" aria-label="Navegação principal">
-      <a class="brand" href="/">
+      <a class="brand" href="/view/index%20(8).html">
         <img src="/Assets/favicon-512.png" alt="">
         <span>Cobra</span>
       </a>
-      <a class="nav" href="/">Cobranças</a>
-      <a class="nav" href="/">Clientes</a>
-      <a class="nav on" href="/Estatisticas/estatistica.html" aria-current="page">Estatísticas</a>
+      <a class="nav" href="/view/index%20(8).html">Cobranças</a>
+      <a class="nav" href="/view/index%20(8).html">Clientes</a>
+      <a class="nav on" href="/view/Estatisticas/estatistica.html" aria-current="page">Estatísticas</a>
       <label class="theme-toggle" for="themeToggle">
         <span>Modo escuro</span>
         <input id="themeToggle" type="checkbox" role="switch" aria-label="Ativar modo escuro">
@@ -76,9 +76,8 @@
               <p class="panel-subtitle">Pagamentos registrados nos últimos 6 meses</p>
             </div>
           </div>
-          <div class="monthly-chart">
-            <canvas id="monthlyChart" role="img" aria-label="Gráfico mensal de recebimentos"></canvas>
-            <p id="monthlyChartEmpty" class="chart-empty" hidden></p>
+          <div id="monthlyChart" class="monthly-chart" role="img" aria-label="Gráfico mensal de recebimentos">
+            <p class="chart-empty">Carregando dados...</p>
           </div>
         </article>
 
@@ -91,8 +90,7 @@
             <strong id="chargeCount" class="count-total">—</strong>
           </div>
           <div id="statusBreakdown" class="status-breakdown" aria-live="polite">
-            <canvas id="statusChart" role="img" aria-label="Gráfico de cobranças por status"></canvas>
-            <p id="statusChartEmpty" class="chart-empty" hidden></p>
+            <p class="chart-empty">Carregando dados...</p>
           </div>
         </article>
       </section>
@@ -128,7 +126,6 @@
       </section>
     </main>
   </div>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js" defer></script>
   <script src="estatistica_script.js" defer></script>
 </body>
 </html>
