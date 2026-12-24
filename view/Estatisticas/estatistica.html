@@ -95,6 +95,31 @@
         </article>
       </section>
 
+      <section class="stats-grid" aria-label="Gráficos adicionais">
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Gráfico de barras</h2>
+              <p class="panel-subtitle">Barras verticais</p>
+            </div>
+          </div>
+          <div class="stats-chart-canvas">
+            <canvas id="barChart" role="img" aria-label="Gráfico de barras verticais"></canvas>
+          </div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Gráfico de barras horizontais</h2>
+              <p class="panel-subtitle">Barras deitadas</p>
+            </div>
+          </div>
+          <div class="stats-chart-canvas">
+            <canvas id="horizontalBarChart" role="img" aria-label="Gráfico de barras horizontais"></canvas>
+          </div>
+        </article>
+      </section>
+
       <section class="stats-bottom">
         <article class="panel clients-panel">
           <div class="panel-heading">
@@ -126,6 +151,21 @@
       </section>
     </main>
   </div>
+  <button id="lucrezaOpen" class="lucreza-open" type="button" aria-expanded="false">Pergunte à Lucreza</button>
+  <section id="lucrezaChat" class="lucreza-chat" aria-label="Chat com Lucreza" hidden>
+    <header>
+      <strong>Lucreza</strong>
+      <button id="lucrezaClose" type="button" aria-label="Fechar chat">×</button>
+    </header>
+    <div id="lucrezaMessages" class="lucreza-messages" aria-live="polite">
+      <p class="lucreza-message">Olá! Como posso ajudar com a plataforma Cobra?</p>
+    </div>
+    <form id="lucrezaForm" class="lucreza-form">
+      <input id="lucrezaQuestion" minlength="2" maxlength="1000" placeholder="Escreva sua pergunta" aria-label="Sua pergunta" required>
+      <button class="pri" type="submit">Enviar</button>
+    </form>
+  </section>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4" defer></script>
   <script src="estatistica_script.js" defer></script>
 </body>
 </html>

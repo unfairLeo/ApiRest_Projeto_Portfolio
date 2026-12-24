@@ -48,6 +48,7 @@
 .stats-tip p{margin:6px 0 0;color:var(--mut);font-size:12.5px;line-height:1.55}
 .stats-error{margin:0 0 18px;padding:11px 14px;border:1px solid color-mix(in srgb,var(--red) 28%,var(--bd));border-radius:10px;background:color-mix(in srgb,var(--red) 8%,var(--card));color:var(--red);font-size:13px}
 .stats-error[hidden]{display:none}
+.stats-chart-canvas{position:relative;height:260px;margin-top:18px}
 .side .brand{color:#E6EEEC;text-decoration:none}
 .side .brand:hover{color:#fff}
 .side .brand img{width:22px;height:22px;border-radius:6px;background:var(--gold)}

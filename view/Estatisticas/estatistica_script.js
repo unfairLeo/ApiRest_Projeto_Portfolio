@@ -1,184 +1,276 @@
-const API_URL = ["localhost", "127.0.0.1"].includes(window.location.hostname)
-  ? "http://localhost:3000"
-  : window.location.origin;
-const $ = (selector) => document.querySelector(selector);
-const moeda = (value) => Number(value || 0).toLocaleString("pt-BR", {
-  style: "currency",
-  currency: "BRL"
-});
+const API_URL = 'http://localhost:3000';
+const localEnvironment = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const LUCREZA_URL = localEnvironment ? `${API_URL}/lucreza/chat` : "/lucreza/chat";
 
-const statusInfo = [
-  { key: "a_vencer", label: "A vencer", color: "var(--blue)" },
-  { key: "vencida", label: "Vencida", color: "var(--red)" },
-  { key: "paga", label: "Paga", color: "var(--green)" },
-  { key: "cancelada", label: "Cancelada", color: "var(--gray)" }
-];
 
-async function buscar(path) {
-  const response = await fetch(`${API_URL}${path}`);
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.erro || data?.message || `A API respondeu com erro ${response.status}.`);
-  }
-  if (!Array.isArray(data)) {
-    throw new Error(`A resposta de ${path} veio em um formato inesperado.`);
-  }
-  return data;
+// IDEIA PRINCIPAL: *FAZER COM QUE O ENDPOINT QUE VOU CRIAR COSULTE A API REST E FIQUE DE ACORDO COM OS DADOS DAS ROTAS DA API*
+
+// FUNÇAO QUE POSSIBILITA A ENTRADA DA CONSULTA DA API REST
+async function consultarAPI(caminho){
+  // TEMOS QUE ESPERAR A RESPOSTA 
+  // resposta = esperar a busca no servidor da api url para podermos acessar os caminhos
+    const resposta = await fetch(`${API_URL}${caminho}`);
+
+    if(!resposta.ok){
+      throw new Error(`A API respondeu com erro ${resposta.status}`);
+    }
+
+    return resposta.json();
 }
 
-function dataLocal(iso) {
-  const [year, month, day] = String(iso || "").slice(0, 10).split("-").map(Number);
-  return year && month && day ? new Date(year, month - 1, day) : null;
+// PEGAR AS ETPAS DE DENTRO DA API QUE FIZEMOS
+async function carregarDadosRotasAPI(){
+  try{
+    const [cobrancas, clientes, pagamentos] = await Promise.all([
+      consultarAPI('/cobrancas'),
+      consultarAPI('/clientes'),
+      consultarAPI('/pagamentos')
+    ]);
+    console.log({ cobrancas, clientes, pagamentos });
+
+    // FAZ OS CACULOS A PARTIR DOS CARDS PRINCIPAIS DA TELA DE ESTATISTICAS
+    const totalCobrado = cobrancas.reduce(
+      (total, cobranca) => total + Number(cobranca.valor_original || 0),
+      0);
+
+    const totalRecebido = pagamentos.reduce(
+      (total, pagamento) => total + Number(pagamento.valor_pago || 0),
+      0);
+
+    const cobrancasEmAberto = cobrancas.filter(
+      (cobranca) => cobranca.status === "a_vencer" || cobranca.status === "vencida");
+
+    const cobrancasEmAtraso = cobrancas.filter(
+      (cobranca) => cobranca.status === "vencida");
+
+    const totalEmAberto = cobrancasEmAberto.reduce(
+      (total, cobranca) => total + Number(cobranca.saldo_devedor || 0),
+      0);
+
+    const totalEmAtraso = cobrancasEmAtraso.reduce(
+      (total, cobranca) => total + Number(cobranca.saldo_devedor || 0),
+      0);
+
+    // ACHANDO OS IDS OU CLASSE NO HTML
+    document.querySelector("#totalBilled").textContent = converterParaBRL(totalCobrado);
+    document.querySelector("#totalReceived").textContent = converterParaBRL(totalRecebido);
+    document.querySelector("#totalOpen").textContent = converterParaBRL(totalEmAberto);
+    document.querySelector("#totalOverdue").textContent = converterParaBRL(totalEmAtraso);
+    document.querySelector("#openNote").textContent =
+      `${cobrancasEmAberto.length} cobranças aguardando pagamento`;
+    document.querySelector("#overdueNote").textContent =
+      `${cobrancasEmAtraso.length} cobranças vencidas`;
+    document.querySelector("#chargeCount").textContent = cobrancas.length;
+    document.querySelector("#clientCount").textContent = clientes.length;
+    document.querySelector("#averageCharge").textContent =
+      converterParaBRL(cobrancas.length ? totalCobrado / cobrancas.length : 0);
+    document.querySelector("#collectionRate").textContent = `${(totalCobrado ? (totalRecebido / totalCobrado) * 100 : 0).toFixed(1).replace(".", ",")}%`;
+
+    const statusInfo = [
+      { key: "a_vencer", label: "A vencer", color: "--blue" },
+      { key: "vencida", label: "Vencida", color: "--red" },
+      { key: "paga", label: "Paga", color: "--green" },
+      { key: "cancelada", label: "Cancelada", color: "--gray" }
+    ];
+    const quantidadePorStatus = Object.fromEntries(
+      statusInfo.map(({ key }) => [
+        key,
+        cobrancas.filter((cobranca) => cobranca.status === key).length
+      ])
+    );
+    document.querySelector("#statusBreakdown").innerHTML = statusInfo.map(
+      ({ key, label, color }) => {
+        const quantidade = quantidadePorStatus[key];
+        const percentual = cobrancas.length ? (quantidade / cobrancas.length) * 100 : 0;
+        return `
+          <div class="status-item">
+            <div class="status-item-heading">
+              <span class="status-label"><i class="status-dot" style="--status-color:var(${color})"></i>${label}</span>
+              <strong>${quantidade} <span class="status-percentage">(${percentual.toFixed(0)}%)</span></strong>
+            </div>
+            <div class="status-track">
+              <div class="status-fill" style="--status-color:var(${color});width:${percentual}%"></div>
+            </div>
+          </div>`;
+      }
+    ).join("");
+
+    const meses = Array.from({ length: 6 }, (_, index) => {
+      const agora = new Date();
+      return new Date(agora.getFullYear(), agora.getMonth() - 5 + index, 1);
+    });
+    const valoresMensais = meses.map((mes) => pagamentos.reduce((soma, pagamento) => {
+      const data = new Date(`${pagamento.data_pagamento}`.slice(0, 10) + "T00:00:00");
+      return data.getFullYear() === mes.getFullYear() && data.getMonth() === mes.getMonth()
+        ? soma + Number(pagamento.valor_pago || 0)
+        : soma;
+    }, 0));
+    const maiorValorMensal = Math.max(...valoresMensais, 0);
+    document.querySelector("#monthlyChart").innerHTML = meses.map((mes, index) => {
+      const valor = valoresMensais[index];
+      const altura = maiorValorMensal ? (valor / maiorValorMensal) * 100 : 0;
+      const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "short" })
+        .format(mes)
+        .replace(".", "");
+      return `
+        <div class="month-column ${index === meses.length - 1 ? "current" : ""}">
+          <span class="month-value">${converterParaBRL(valor)}</span>
+          <div class="month-track"><i class="month-bar" style="height:${altura}%"></i></div>
+          <span class="month-label">${nomeMes}</span>
+        </div>`;
+    }).join("");
+
+    window.graficoBarras.data.labels = ["Cobrado", "Recebido"];
+    window.graficoBarras.data.datasets[0].data = [totalCobrado, totalRecebido];
+    window.graficoBarras.update();
+    window.graficoBarrasHorizontais.data.labels = statusInfo.map(({ label }) => label);
+    window.graficoBarrasHorizontais.data.datasets[0].data =
+      statusInfo.map(({ key }) => quantidadePorStatus[key]);
+    window.graficoBarrasHorizontais.data.datasets[0].backgroundColor =
+      statusInfo.map(({ color }) => obterCorCSS(color));
+    window.graficoBarrasHorizontais.data.datasets[0].borderColor =
+      statusInfo.map(({ color }) => obterCorCSS(color));
+    window.graficoBarrasHorizontais.update();
+
+    // DEFINE UM horario em que foi modificado
+    document.querySelector("#updatedAt").textContent =
+      `Atualizado às ${new Intl.DateTimeFormat("pt-BR", {
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date())}`;
+
+  } catch (erro) {
+    console.error("Não foi possível carregar os dados da API:", erro);
+    document.querySelector("#statsError").textContent = `Não foi possível carregar os dados da API: ${erro instanceof Error ? erro.message : erro}`;
+    document.querySelector("#statsError").hidden = false;
+  }
 }
 
-function ultimosMeses() {
-  const now = new Date();
-  return Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
-    return {
-      year: date.getFullYear(),
-      month: date.getMonth(),
-      label: new Intl.DateTimeFormat("pt-BR", { month: "short" })
-        .format(date)
-        .replace(".", "")
-    };
+document.querySelector("#refreshStats").addEventListener("click", carregarDadosRotasAPI);
+carregarDadosRotasAPI();
+
+// CONVERTER PARA REAL
+function converterParaBRL(valor) {
+  return Number(valor || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
   });
 }
 
-function atualizarIndicadores(cobrancas, pagamentos, clientes) {
-  const porStatus = Object.fromEntries(statusInfo.map(({ key }) => [key, 0]));
-  let totalOriginal = 0;
-  let emAberto = 0;
-  let vencido = 0;
+function obterCorCSS(variavel) {
+  return getComputedStyle(document.documentElement).getPropertyValue(variavel).trim();
+}
 
-  for (const cobranca of cobrancas) {
-    const status = cobranca.status;
-    if (Object.hasOwn(porStatus, status)) porStatus[status] += 1;
-    totalOriginal += Number(cobranca.valor_original) || 0;
-    const saldo = Number(cobranca.saldo_devedor) || 0;
-    if (status === "a_vencer" || status === "vencida") emAberto += saldo;
-    if (status === "vencida") vencido += saldo;
+// GRAFICOS CHART.JS
+window.graficoBarras = new Chart(document.querySelector("#barChart"), {
+  type: "bar",
+  data: {
+    labels: [],
+    datasets: [{
+      label: "Valores",
+      data: [],
+      backgroundColor: [obterCorCSS("--blue"), obterCorCSS("--green")],
+      borderColor: [obterCorCSS("--blue"), obterCorCSS("--green")],
+      borderWidth: 1
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false
   }
-
-  const totalRecebido = pagamentos.reduce(
-    (total, pagamento) => total + (Number(pagamento.valor_pago) || 0),
-    0
-  );
-  const totalCobrancas = cobrancas.length;
-  const taxaRecebimento = totalOriginal > 0
-    ? Math.min(100, (totalRecebido / totalOriginal) * 100)
-    : 0;
-
-  $("#totalBilled").textContent = moeda(totalOriginal);
-  $("#totalReceived").textContent = moeda(totalRecebido);
-  $("#totalOpen").textContent = moeda(emAberto);
-  $("#totalOverdue").textContent = moeda(vencido);
-  $("#openNote").textContent = `${porStatus.a_vencer + porStatus.vencida} cobranças aguardando pagamento`;
-  $("#overdueNote").textContent = `${porStatus.vencida} cobranças vencidas`;
-  $("#chargeCount").textContent = totalCobrancas;
-  $("#clientCount").textContent = clientes.length;
-  $("#averageCharge").textContent = moeda(totalCobrancas ? totalOriginal / totalCobrancas : 0);
-  $("#collectionRate").textContent = `${taxaRecebimento.toFixed(1).replace(".", ",")}%`;
-
-  renderizarStatus(porStatus, totalCobrancas);
-  renderizarRecebimentos(pagamentos);
-}
-
-function renderizarStatus(counts, total) {
-  const container = $("#statusBreakdown");
-  if (!total) {
-    container.innerHTML = '<p class="chart-empty">Ainda não há cobranças para exibir.</p>';
-    return;
-  }
-
-  container.innerHTML = statusInfo.map(({ key, label, color }) => {
-    const count = counts[key];
-    const percentage = (count / total) * 100;
-    return `
-      <div class="status-item">
-        <div class="status-item-heading">
-          <span class="status-label"><i class="status-dot" style="--status-color:${color}"></i>${label}</span>
-          <strong>${count} <span class="status-percentage">(${percentage.toFixed(0)}%)</span></strong>
-        </div>
-        <div class="status-track" role="progressbar" aria-label="${label}" aria-valuenow="${count}" aria-valuemin="0" aria-valuemax="${total}">
-          <div class="status-fill" style="--status-color:${color};width:${percentage}%"></div>
-        </div>
-      </div>`;
-  }).join("");
-}
-
-function renderizarRecebimentos(pagamentos) {
-  const meses = ultimosMeses();
-  const valores = meses.map(({ year, month }) => pagamentos.reduce((sum, pagamento) => {
-    const date = dataLocal(pagamento.data_pagamento);
-    return date && date.getFullYear() === year && date.getMonth() === month
-      ? sum + (Number(pagamento.valor_pago) || 0)
-      : sum;
-  }, 0));
-  const maiorValor = Math.max(...valores, 0);
-  const container = $("#monthlyChart");
-
-  if (!pagamentos.length) {
-    container.innerHTML = '<p class="chart-empty">Ainda não há pagamentos registrados.</p>';
-    return;
-  }
-
-  container.innerHTML = meses.map(({ label }, index) => {
-    const value = valores[index];
-    const height = maiorValor ? Math.max(value ? 5 : 0, (value / maiorValor) * 100) : 0;
-    const accessibleMonth = `${label} ${meses[index].year}`;
-    return `
-      <div class="month-column ${index === meses.length - 1 ? "current" : ""}" title="${accessibleMonth}: ${moeda(value)}">
-        <span class="month-value">${moedaCompacta(value)}</span>
-        <div class="month-track"><i class="month-bar" style="height:${height}%"></i></div>
-        <span class="month-label">${label}</span>
-      </div>`;
-  }).join("");
-}
-
-function moedaCompacta(value) {
-  return new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    notation: "compact",
-    maximumFractionDigits: 1
-  }).format(value);
-}
-
-async function carregarEstatisticas() {
-  const button = $("#refreshStats");
-  const error = $("#statsError");
-  button.disabled = true;
-  error.hidden = true;
-
-  try {
-    const [cobrancas, pagamentos, clientes] = await Promise.all([
-      buscar("/cobrancas"),
-      buscar("/pagamentos"),
-      buscar("/clientes")
-    ]);
-    atualizarIndicadores(cobrancas, pagamentos, clientes);
-    $("#updatedAt").textContent = `Atualizado às ${new Intl.DateTimeFormat("pt-BR", {
-      hour: "2-digit",
-      minute: "2-digit"
-    }).format(new Date())}`;
-  } catch (cause) {
-    error.textContent = `${cause.message} Verifique se a API está ativa e tente atualizar novamente.`;
-    error.hidden = false;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-const themeToggle = $("#themeToggle");
-const savedTheme = localStorage.getItem("tema");
-document.documentElement.dataset.theme = savedTheme === "dark" ? "dark" : "light";
-themeToggle.checked = savedTheme === "dark";
-themeToggle.addEventListener("change", () => {
-  const theme = themeToggle.checked ? "dark" : "light";
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem("tema", theme);
 });
 
-$("#refreshStats").addEventListener("click", carregarEstatisticas);
-carregarEstatisticas();
+window.graficoBarrasHorizontais = new Chart(
+  document.querySelector("#horizontalBarChart"),
+  {
+    type: "bar",
+    data: {
+      labels: [],
+      datasets: [{
+        label: "Valores",
+        data: [],
+        backgroundColor: [
+          obterCorCSS("--blue"),
+          obterCorCSS("--red"),
+          obterCorCSS("--green"),
+          obterCorCSS("--gray")
+        ],
+        borderColor: [
+          obterCorCSS("--blue"),
+          obterCorCSS("--red"),
+          obterCorCSS("--green"),
+          obterCorCSS("--gray")
+        ],
+        borderWidth: 1
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false
+    }
+  }
+);
+
+// DESENHO DO LUCREZAVIA JS
+const lucrezaChat = document.querySelector("#lucrezaChat");
+const lucrezaOpen = document.querySelector("#lucrezaOpen");
+const lucrezaMessages = document.querySelector("#lucrezaMessages");
+
+lucrezaOpen.addEventListener("click", () => {
+  lucrezaChat.hidden = false;
+  lucrezaOpen.setAttribute("aria-expanded", "true");
+  document.querySelector("#lucrezaQuestion").focus();
+});
+
+document.querySelector("#lucrezaClose").addEventListener("click", () => {
+  lucrezaChat.hidden = true;
+  lucrezaOpen.setAttribute("aria-expanded", "false");
+});
+
+document.querySelector("#lucrezaForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#lucrezaQuestion");
+  const pergunta = input.value.trim();
+  if (pergunta.length < 2) return;
+
+  const mensagemUsuario = document.createElement("p");
+  mensagemUsuario.className = "lucreza-message user";
+  mensagemUsuario.textContent = pergunta;
+  lucrezaMessages.append(mensagemUsuario);
+  input.value = "";
+
+  const botao = document.querySelector("#lucrezaForm button");
+  botao.disabled = true;
+  try {
+    const response = await fetch(LUCREZA_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pergunta })
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(data?.detail || data?.erro || `O serviço respondeu com erro ${response.status}.`);
+    }
+    if (typeof data?.resposta !== "string" || !data.resposta.trim()) {
+      throw new Error("O serviço respondeu em um formato inesperado. Tente novamente.");
+    }
+
+    const mensagemAgente = document.createElement("p");
+    mensagemAgente.className = "lucreza-message";
+    mensagemAgente.textContent = data.resposta;
+    lucrezaMessages.append(mensagemAgente);
+  } catch (error) {
+    const mensagemErro = document.createElement("p");
+    mensagemErro.className = "lucreza-message error";
+    mensagemErro.textContent = error instanceof TypeError
+      ? "Não foi possível conectar à Lucreza. Verifique se a API e o serviço do agente estão ativos e tente novamente."
+      : error instanceof Error
+        ? error.message
+        : "Ocorreu um erro inesperado. Tente novamente.";
+    lucrezaMessages.append(mensagemErro);
+  } finally {
+    botao.disabled = false;
+    lucrezaMessages.scrollTop = lucrezaMessages.scrollHeight;
+  }
+});
