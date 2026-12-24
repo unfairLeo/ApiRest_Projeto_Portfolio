@@ -38,8 +38,8 @@ h1,h2,strong{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-
 }
 
 
-.nav{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;color:#A9BDBF}
-.nav:hover{background:rgba(255,255,255,.06)}
+.nav{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 12px;border-radius:8px;color:#A9BDBF;transition:background .3s,box-shadow .3s,color .3s}
+.nav:hover,.nav.on:hover{background:var(--blue);box-shadow:0 0 0 5px color-mix(in srgb,var(--blue) 35%,transparent);color:#fff}
 .nav.on{background:rgba(255,255,255,.1);color:#fff;font-weight:600}
 .nav:focus-visible{outline:2px solid var(--gold)}
 .side-foot{margin:auto 10px 0;font-size:12.5px;color:#8BA3A6}
